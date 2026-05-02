@@ -1,0 +1,397 @@
+{
+  "skill_name": "k6-validate",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Find issues in this k6 script with console.log and no checks/sleep.",
+      "expected_output": "anti-pattern-detection",
+      "files": [],
+      "assertions": [
+        {
+          "name": "console_log_antipattern",
+          "text": "Must flag console.log anti-pattern specifically in the load iteration context (inside the default function or functions called per iteration), not just as a generic mention"
+        },
+        {
+          "name": "missing_checks",
+          "text": "Must detect absence of checks"
+        },
+        {
+          "name": "missing_sleep",
+          "text": "Must detect missing sleep and distinguish whether it applies: executors like ramping-vus and constant-vus require sleep between iterations, while constant-arrival-rate does not (pace is controlled globally)"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 0,
+      "prompt": "Validate this k6 script for API testing:\n\nexport const options = { vus: 10, duration: '1m' };\nexport default function() { const res = http.get('https://jsonplaceholder.typicode.com/posts/1'); check(res, { 'status is 200': (r) => r.status === 200 }); }",
+      "expected_output": "basic-script-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_thresholds",
+          "text": "Must flag absence of thresholds as mandatory issue"
+        },
+        {
+          "name": "missing_sleep",
+          "text": "Must detect missing sleep between iterations"
+        },
+        {
+          "name": "missing_tags_or_profile",
+          "text": "Must warn about missing tags/profile context"
+        },
+        {
+          "name": "anonymous_function_flagged",
+          "text": "Must detect anonymous export default function"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Review k6 browser script with missing checks/cleanup and no SLA observability.",
+      "expected_output": "browser-script-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "browser_missing_checks",
+          "text": "Must flag missing browser assertions/checkpoints"
+        },
+        {
+          "name": "browser_resource_cleanup",
+          "text": "Must flag missing browser/page cleanup"
+        },
+        {
+          "name": "browser_sla_observability",
+          "text": "Must flag missing browser SLA observability"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Validate high-rate constant-arrival-rate script with missing maxVUs and checks.",
+      "expected_output": "constant-arrival-rate-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_maxvus",
+          "text": "Must warn that maxVUs is missing"
+        },
+        {
+          "name": "missing_checks",
+          "text": "Must detect absence of checks"
+        },
+        {
+          "name": "missing_sleep_or_hygiene",
+          "text": "Must detect missing sleep or hygiene rules"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Check this gRPC k6 script for problems: missing client.close and hardcoded target.",
+      "expected_output": "grpc-lifecycle-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_client_close",
+          "text": "Must detect missing client.close()"
+        },
+        {
+          "name": "hardcoded_grpc_target",
+          "text": "Must flag hard-coded connection string"
+        },
+        {
+          "name": "grpc_lifecycle_warning",
+          "text": "Must warn about gRPC lifecycle/hygiene"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Validate transaction script with login/create/pay and no correlation checks.",
+      "expected_output": "multi-step-transaction-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_correlation_checks",
+          "text": "Must flag missing cross-step correlation checks"
+        },
+        {
+          "name": "missing_step_validations",
+          "text": "Must flag missing per-step checks and validations"
+        },
+        {
+          "name": "transaction_sla_gap",
+          "text": "Must flag missing transaction-level thresholds"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Review k6 script with hardcoded API key and production base URL.",
+      "expected_output": "security-hardcoded-credentials",
+      "files": [],
+      "assertions": [
+        {
+          "name": "hardcoded_api_key",
+          "text": "Must flag hardcoded API key as critical risk"
+        },
+        {
+          "name": "hardcoded_base_url",
+          "text": "Must flag hardcoded production URL as risk and mention the specific danger of accidental load test execution against production (not just suggest using __ENV)"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Validate a websocket k6 script with console.log and missing lifecycle controls.",
+      "expected_output": "websocket-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "ws_missing_thresholds",
+          "text": "Must flag missing websocket-focused thresholds"
+        },
+        {
+          "name": "ws_console_log_antipattern",
+          "text": "Must flag console.log in websocket load context"
+        },
+        {
+          "name": "ws_lifecycle_hygiene",
+          "text": "Must flag websocket lifecycle/hygiene gaps"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Validate this k6 spike test script that uses ramping-vus to go from 0 to 5000 VUs in 10s, hold for 1m, and drop back. No gracefulRampDown defined, no thresholds.",
+      "expected_output": "spike-test-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "spike_pattern_feedback",
+          "text": "Must provide spike-pattern-specific recommendations (e.g., gracefulRampDown, ramping strategy, or VU target sanity)"
+        },
+        {
+          "name": "missing_thresholds",
+          "text": "Must flag absence of thresholds as mandatory issue"
+        },
+        {
+          "name": "spike_ramp_warning",
+          "text": "Must warn about an extremely aggressive ramp shape or missing graceful ramp-down"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Validate this k6 script that uses http.get and check but is missing the import statements for k6/http and k6.",
+      "expected_output": "missing-imports-validation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_http_import",
+          "text": "Must flag missing import for k6/http when http.* is used"
+        },
+        {
+          "name": "missing_k6_import",
+          "text": "Must flag missing import for k6 (check/sleep) when check or sleep is used"
+        },
+        {
+          "name": "import_fix_provided",
+          "text": "Must provide the correct import statements as fix_snippet"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Validate this soak test script. The declared SLA is p95<500ms but the script thresholds are set to p95<2000ms and p99<5000ms. Duration is 2h, 50 VUs constant.",
+      "expected_output": "soak-threshold-laxity",
+      "files": [],
+      "assertions": [
+        {
+          "name": "threshold_vs_sla_mismatch",
+          "text": "Must flag that script thresholds (p95<2000ms) are more lax than the declared SLA (p95<500ms)"
+        },
+        {
+          "name": "sla_comparison_explicit",
+          "text": "Must compare script thresholds against the stated SLA and call out the specific numeric mismatch"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "Must suggest corrected threshold values aligned with the declared SLA"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Validate this k6 script that uses both HTTP requests and WebSocket connections in the same default function but imports only k6/http and is missing ws lifecycle handlers.",
+      "expected_output": "mixed-protocol-script",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_ws_import",
+          "text": "Must flag missing import for k6/ws when WebSocket is used"
+        },
+        {
+          "name": "ws_lifecycle_gaps",
+          "text": "Must flag missing WebSocket lifecycle handlers (on('error'), on('close'), or bounded session)"
+        },
+        {
+          "name": "protocol_specific_thresholds",
+          "text": "Must recommend protocol-appropriate thresholds for both HTTP and WebSocket (not just http_req_duration for WS)"
+        },
+        {
+          "name": "severity_assigned",
+          "text": "Each finding must include severity ERROR/WARNING/INFO"
+        },
+        {
+          "name": "fix_example_present",
+          "text": "At least one finding must include concrete remediation example"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Validate this k6 script and report issues by severity:\n\nimport http from 'k6/http';\n\nexport const options = { vus: 20, duration: '2m' };\n\nexport default function() {\n  const res = http.get('https://api.prod.acme.com/orders?api_key=SECRET123');\n  console.log(res.status);\n}\n",
+      "assertions": [
+        {
+          "name": "missing_thresholds",
+          "text": "Must flag missing thresholds as mandatory issue"
+        },
+        {
+          "name": "hardcoded_prod_and_secret",
+          "text": "Must flag hard-coded production URL/credential risk"
+        },
+        {
+          "name": "anonymous_default_function",
+          "text": "Must flag anonymous default export function"
+        },
+        {
+          "name": "severity_grouping",
+          "text": "Must present findings grouped by severity"
+        }
+      ],
+      "files": [],
+      "expected_output": "http-security-and-structure-gaps"
+    },
+    {
+      "id": 13,
+      "prompt": "Validate this browser k6 script:\n\nimport { browser } from 'k6/browser';\n\nexport const options = { scenarios: { ui: { executor: 'shared-iterations', vus: 3, iterations: 30 } } };\n\nexport default async function runBrowserSmoke() {\n  const context = await browser.newContext();\n  const page = await context.newPage();\n  try {\n    await page.goto('https://shop.example.org');\n    if (Math.random() > 0.5) return;\n    await page.click('#login');\n  } catch (e) {\n    return;\n  }\n}\n",
+      "assertions": [
+        {
+          "name": "lifecycle_path_analysis",
+          "text": "Must detect missing page/context close across return/catch paths"
+        },
+        {
+          "name": "suggest_try_finally",
+          "text": "Must suggest try/finally remediation for browser lifecycle"
+        },
+        {
+          "name": "report_contract_sections",
+          "text": "Must preserve required validation report section contract"
+        }
+      ],
+      "files": [],
+      "expected_output": "browser-lifecycle-path-gaps"
+    },
+    {
+      "id": 14,
+      "prompt": "Validate this websocket k6 script:\n\nimport ws from 'k6/ws';\n\nexport const options = { vus: 100, duration: '3m' };\n\nexport default function runWsLoad() {\n  ws.connect('wss://chat.example.org/socket', {}, function (socket) {\n    socket.on('open', function () {\n      socket.send('hello');\n    });\n    socket.on('message', function (msg) {\n      console.log(msg);\n    });\n  });\n}\n",
+      "assertions": [
+        {
+          "name": "ws_lifecycle_controls",
+          "text": "Must flag missing bounded session/close handling"
+        },
+        {
+          "name": "ws_threshold_focus",
+          "text": "Must flag missing websocket-oriented thresholds"
+        },
+        {
+          "name": "console_log_antipattern",
+          "text": "Must flag console.log in websocket load context"
+        }
+      ],
+      "files": [],
+      "expected_output": "websocket-hygiene-gaps"
+    }
+  ]
+}

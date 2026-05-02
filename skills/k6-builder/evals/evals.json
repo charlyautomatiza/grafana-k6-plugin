@@ -1,0 +1,205 @@
+{
+  "skill_name": "k6-builder",
+  "evals": [
+    {
+      "id": 4,
+      "prompt": "Create a runnable k6 browser script for checkout flow in https://shop.example.com (login -> search -> add to cart -> checkout). SLA: checkout completion p95<4s.",
+      "expected_output": "browser-checkout-runnable",
+      "files": [],
+      "assertions": [
+        {
+          "name": "browser_module",
+          "text": "Must use k6 browser capabilities (browser/page APIs)"
+        },
+        {
+          "name": "flow_steps",
+          "text": "Must model the requested multi-step browser flow"
+        },
+        {
+          "name": "checkout_sla",
+          "text": "Must include a threshold aligned with checkout p95<4s"
+        },
+        {
+          "name": "runnable_artifact",
+          "text": "Must produce runnable script artifact and execution hints"
+        }
+      ]
+    },
+    {
+      "id": 0,
+      "prompt": "I need a runnable k6 script for https://api.example.com with load scenario and SLA p95<300ms,error<1%.",
+      "expected_output": "load-test-basic",
+      "files": [],
+      "assertions": [
+        {
+          "name": "runnable_artifact",
+          "text": "Must deliver a runnable k6 artifact, not just a conceptual explanation"
+        },
+        {
+          "name": "load_executor",
+          "text": "Must recommend a coherent executor for load test, preferably ramping-vus"
+        },
+        {
+          "name": "sla_thresholds",
+          "text": "Must include thresholds derived from the SLA: p95<300ms and error<1%"
+        },
+        {
+          "name": "named_default_function",
+          "text": "The generated artifact must have a named default function, not an anonymous export default function ()"
+        },
+        {
+          "name": "env_var_explicit",
+          "text": "Must include an explicit required environment variables block with __ENV"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "prompt": "Generate dev, staging, and prod configuration for a stress test with SLA p99<1s and no hard-coded secrets.",
+      "expected_output": "multi-env-stress-config",
+      "files": [],
+      "assertions": [
+        {
+          "name": "multi_env_config",
+          "text": "Must generate configuration for dev, staging, and prod with explicit differences per environment"
+        },
+        {
+          "name": "safe_placeholders",
+          "text": "Must not hard-code secrets and must use placeholders or __ENV for sensitive configuration"
+        },
+        {
+          "name": "explicit_per_env_vus",
+          "text": "Must show distinct and explicit VU counts for dev, staging, and prod"
+        },
+        {
+          "name": "env_placeholders_present",
+          "text": "Must use __ENV or .env.example for all URLs and environment-sensitive configuration"
+        },
+        {
+          "name": "sla_threshold_all_envs",
+          "text": "The SLA threshold p99<1s must appear in the configuration of all environments"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Generate a runnable k6 test for transaction chain: authenticate -> create order -> pay order -> verify order status. API base URL via env var. SLA: end-to-end transaction p95<900ms.",
+      "expected_output": "multi-step-transaction-runnable",
+      "files": [],
+      "assertions": [
+        {
+          "name": "multi_step_chain",
+          "text": "Must model the full multi-step transaction sequence"
+        },
+        {
+          "name": "correlation_handling",
+          "text": "Must handle data correlation between steps (token/orderId)"
+        },
+        {
+          "name": "e2e_threshold",
+          "text": "Must include threshold aligned to end-to-end SLA"
+        },
+        {
+          "name": "env_usage",
+          "text": "Must use __ENV for base URL or credentials"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I have a smoke test plan and want the final runnable artifact plus a recommendation to validate at the end.",
+      "expected_output": "smoke-artifact",
+      "files": [],
+      "assertions": [
+        {
+          "name": "smoke_artifact",
+          "text": "Must deliver a minimal runnable artifact for smoke test"
+        },
+        {
+          "name": "smoke_executor",
+          "text": "Must use a configuration coherent with smoke test, preferably constant-vus"
+        },
+        {
+          "name": "validate_handoff",
+          "text": "Must recommend k6-validate as the next step"
+        },
+        {
+          "name": "named_default_function",
+          "text": "The generated smoke artifact must have a named default function"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Build a runnable k6 script to load test my WebSocket chat backend at wss://chat.example.com/socket. Need 200 concurrent users and SLA message latency p95<150ms, error<1%.",
+      "expected_output": "websocket-chat-runnable",
+      "files": [],
+      "assertions": [
+        {
+          "name": "ws_protocol_usage",
+          "text": "Must use WebSocket protocol primitives (ws.connect or equivalent)"
+        },
+        {
+          "name": "ws_latency_threshold",
+          "text": "Must include thresholds for WebSocket latency/SLA"
+        },
+        {
+          "name": "concurrency_model",
+          "text": "Must configure a coherent concurrency model for 200 users"
+        },
+        {
+          "name": "runnable_artifact",
+          "text": "Must deliver runnable artifact code with imports/options/default flow"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Build a runnable k6 gRPC stress script for OrderService/CreateOrder at grpc://perf-orders.internal:8443. Keep auth token in env vars only. SLA: p99<250ms and error<1%.",
+      "assertions": [
+        {
+          "name": "grpc_runnable_artifact",
+          "text": "Must provide runnable gRPC artifact with options and executable flow"
+        },
+        {
+          "name": "grpc_metric_threshold",
+          "text": "Must include grpc_req_duration threshold aligned with p99<250ms"
+        },
+        {
+          "name": "secure_env_usage",
+          "text": "Must use __ENV for endpoint/auth and avoid hard-coded secrets"
+        },
+        {
+          "name": "named_default_function",
+          "text": "Must use a named export default function"
+        }
+      ],
+      "files": [],
+      "expected_output": "grpc-stress-runnable"
+    },
+    {
+      "id": 7,
+      "prompt": "Create a runnable k6 browser smoke script for https://shop.example.net login and product page render. Keep it minimal (5 VUs, 1m) with SLA p95<2s.",
+      "assertions": [
+        {
+          "name": "browser_module_usage",
+          "text": "Must use k6 browser APIs for the flow"
+        },
+        {
+          "name": "smoke_profile",
+          "text": "Must align with smoke/minimal profile"
+        },
+        {
+          "name": "sla_in_thresholds",
+          "text": "Must include threshold aligned with p95<2s"
+        },
+        {
+          "name": "validate_handoff",
+          "text": "Must include a next step recommending validation"
+        }
+      ],
+      "files": [],
+      "expected_output": "browser-smoke-runnable"
+    }
+  ]
+}
