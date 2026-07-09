@@ -48,7 +48,7 @@
 - **Min. config:** `rate`, `timeUnit`, `duration`, `preAllocatedVUs`, `maxVUs`
 - **VU dimensioning formula:**
   ```
-  required_vus = rate * expected_iteration_duration_seconds
+  required_vus = rate * projected_load.expected_iteration_duration_seconds
   maxVUs = required_vus * safety_buffer  (recommended 1.5x-2x)
   ```
   - **Example:** If target rate is 100 req/s and each iteration takes ~0.5s:
@@ -70,7 +70,7 @@
 - **Min. config:** `stages` array with rate and timeUnit
 - **VU dimensioning formula:**
   ```
-  required_vus = rate * expected_iteration_duration_seconds
+  required_vus = rate * projected_load.expected_iteration_duration_seconds
   maxVUs = required_vus * safety_buffer  (recommended 1.5x-2x)
   ```
   - **Example:** If your target rate is 100 req/s and each iteration takes ~0.5s, then:
@@ -142,11 +142,18 @@
 
 ## Capacity Guardrails
 
+### Mandatory pre-generation audit for high load
+
+- If projected load exceeds `500` VUs, execute host audit before script generation:
+  - Primary: `node skills/k6-builder/scripts/audit-host.js`
+  - Fallback: `python3 skills/k6-builder/scripts/audit-host.py`
+- Use audit JSON as the canonical machine evidence (`logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`).
+
 ### For arrival-rate executors:
 
 **Dimensioning Formula:**
 ```
-required_vus = rate × expected_iteration_duration_seconds
+required_vus = rate × projected_load.expected_iteration_duration_seconds
 ```
 
 **Example:** If you want 100 req/s and each request takes ~0.5s on average:
@@ -167,6 +174,25 @@ required_vus = 100 × 0.5 = 50 VUs
 - Typical peak: 100–500 VUs per load generator instance
 - Monitor CPU/memory on load generator
 - **Rule:** 1 GB RAM ≈ 50–100 VUs sustained
+
+### Contextual deterministic capacity model
+
+Use context factors instead of a universal ceiling:
+
+```
+vus_max = (logical_cpu * cpu_factor) + (free_ram_gb * ram_factor)
+arrival_rate_max = floor(vus_max / max(projected_load.expected_iteration_duration_seconds, 1))
+```
+
+Default factors:
+
+- local: `cpu_factor=50`, `ram_factor=10`
+- ci: `cpu_factor=30`, `ram_factor=6`
+- container: `cpu_factor=25`, `ram_factor=5`
+- cloud: `cpu_factor=60`, `ram_factor=12`
+- distributed: compute per node, then aggregate
+
+For arrival-rate executors, `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate.
 
 ## Threshold Mapping by Executor
 

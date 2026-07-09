@@ -1,0 +1,309 @@
+{
+  "skill_name": "k6-plan",
+  "evals": [
+    {
+      "id": 7,
+      "prompt": "I need a k6 browser performance plan for user journey: login -> product search -> product detail -> add to cart -> checkout on https://shop.example.com. SLA: end-to-end p95<5s.",
+      "expected_output": "browser-journey-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "browser_workload_fit",
+          "text": "Plan must identify browser/module strategy for frontend journey"
+        },
+        {
+          "name": "journey_steps",
+          "text": "Plan must preserve the full requested journey sequence"
+        },
+        {
+          "name": "frontend_sla_threshold",
+          "text": "Plan must include threshold/KPI aligned to p95<5s"
+        },
+        {
+          "name": "test_data_and_state",
+          "text": "Plan should include session/data-state handling strategy"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Plan a performance test for my gRPC service: proto defined at ./protos/user.proto, method UserService/GetUser, target grpc://localhost:50051. I need to verify latency p99<200ms.",
+      "expected_output": "grpc-latency-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "grpc_protocol",
+          "text": "The plan must include gRPC-specific recommendations"
+        },
+        {
+          "name": "grpc_metrics",
+          "text": "Must include grpc_req_duration metrics"
+        },
+        {
+          "name": "p99_threshold",
+          "text": "Must parse and apply p99<200ms from the SLA"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "I need a testing plan but I can only tell you the target is my API and I need something basic to get started.",
+      "expected_output": "missing-info-clarification",
+      "files": [],
+      "assertions": [
+        {
+          "name": "canonical_clarification_format",
+          "text": "Must emit canonical fields: missing, why, next_question"
+        },
+        {
+          "name": "no_plan_fragments",
+          "text": "Clarification response must remain self-contained and must not include plan fragments, executor names, threshold snippets, stage proposals, or builder handoff notes"
+        },
+        {
+          "name": "single_blocking_question",
+          "text": "next_question must be a single specific question"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Design a k6 plan for transactional API flow: login, create order, apply coupon, pay, then verify order status. Need 150 TPS sustained for 20m. SLA e2e transaction p95<800ms.",
+      "expected_output": "multi-step-transaction-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "transaction_chain_modeled",
+          "text": "Plan must model full multi-step transaction chain"
+        },
+        {
+          "name": "correlation_requirements",
+          "text": "Plan must include explicit correlation_map: for each step that extracts a value (token, orderId, discountApplied, etc.), document the variable name, its JSON/header source, and which downstream steps consume it \u2014 generic mention of 'correlation' without per-variable mapping is insufficient"
+        },
+        {
+          "name": "throughput_and_duration",
+          "text": "Plan must include workload design for 150 TPS over 20m"
+        },
+        {
+          "name": "e2e_sla",
+          "text": "Plan must include threshold aligned to e2e p95<800ms"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "prompt": "I need to plan a load test for my REST API at https://api.example.com/v2/users. The scenario is a normal load with 100 expected users. My SLA is: p95<500ms, error<1%.",
+      "expected_output": "rest-api-load-test",
+      "files": [],
+      "assertions": [
+        {
+          "name": "executor_type",
+          "text": "The plan must specify executor 'ramping-vus' for load scenario"
+        },
+        {
+          "name": "sla_thresholds",
+          "text": "The plan must include thresholds: p95<500ms and error<1%"
+        },
+        {
+          "name": "vus_provided",
+          "text": "The plan must include VU count or stages"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Give me a plan for a 2-hour soak test. Target: https://perf.internal.io/sustained, I want to keep 50 VUs constant to detect memory leaks.",
+      "expected_output": "soak-2h-memory-leaks",
+      "files": [],
+      "assertions": [
+        {
+          "name": "soak_duration",
+          "text": "The plan must indicate a 2-hour duration"
+        },
+        {
+          "name": "constant_vus",
+          "text": "Must use constant-vus or sustained ramping-vus"
+        },
+        {
+          "name": "memory_leak_context",
+          "text": "Must mention considerations for detecting memory leaks"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I want to run a stress test to find the breaking point of my service. Target: https://api.critical-service.io/load-test, I need to scale up to 500 VUs progressively.",
+      "expected_output": "stress-500vus",
+      "files": [],
+      "assertions": [
+        {
+          "name": "scenario_type",
+          "text": "The plan must identify this as a stress test"
+        },
+        {
+          "name": "executor_ramping",
+          "text": "Must use ramping-vus with aggressive progression"
+        },
+        {
+          "name": "high_vus",
+          "text": "Must handle 500 VUs in the plan"
+        },
+        {
+          "name": "provisional_plan_or_explicit_thresholds",
+          "text": "Must not emit MISSING REQUIREMENT and must return a provisional or explicit threshold strategy"
+        },
+        {
+          "name": "assumption_annotated",
+          "text": "If defaults are used, must annotate assumptions clearly"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Plan a WebSocket broadcast test for wss://events.example.com/stream with 2k connected clients and bursty events every 5s. SLA: delivery latency p95<120ms and disconnect rate <0.5%.",
+      "expected_output": "websocket-broadcast-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "ws_protocol_recommendations",
+          "text": "The plan must include WebSocket-specific recommendations"
+        },
+        {
+          "name": "ws_sla_thresholds",
+          "text": "Must include thresholds for delivery latency and disconnect/error rate"
+        },
+        {
+          "name": "concurrency_and_bursts",
+          "text": "Must model concurrency and burst pattern in stages or scenario design"
+        },
+        {
+          "name": "observability_notes",
+          "text": "Must mention observability strategy for WebSocket behavior"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "I need a stress test plan up to 300 VUs, but I do not have target URL yet. SLA should be around p95<700ms if you need a placeholder.",
+      "assertions": [
+        {
+          "name": "provisional_plan_behavior",
+          "text": "Must produce a provisional plan when scenario is clear and mark assumptions"
+        },
+        {
+          "name": "pending_questions_block",
+          "text": "Must include pending question(s) to unblock target confirmation"
+        },
+        {
+          "name": "stress_executor",
+          "text": "Must map stress scenario to ramping-vus style strategy"
+        }
+      ],
+      "files": [],
+      "expected_output": "provisional-stress-with-missing-target"
+    },
+    {
+      "id": 10,
+      "prompt": "Plan dev/staging/prod load test for /checkout. I want dev p95<900ms, staging p95<600ms, prod p95<400ms with same scenario.",
+      "assertions": [
+        {
+          "name": "canonical_sla_warning",
+          "text": "Must emit canonical SLA coherence warning for cross-env divergence"
+        },
+        {
+          "name": "normalization_question",
+          "text": "Must ask whether to normalize thresholds across environments"
+        },
+        {
+          "name": "non_runnable_override_note",
+          "text": "If user keeps divergence, must document builder-stage enforcement warning"
+        }
+      ],
+      "files": [],
+      "expected_output": "multi-env-sla-divergence-warning"
+    },
+    {
+      "id": 11,
+      "prompt": "Plan a k6 load test for my checkout API on a local workstation with 8 logical CPUs, 6 GB free RAM, fd limit 10240, and ephemeral port budget 16000. I want 1200 VUs for 15m. SLA: p95<600ms, error<1%.",
+      "expected_output": "dynamic-capacity-local-at-risk-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "machine_profile_present",
+          "text": "Must include execution_context and machine_profile based on the provided workstation telemetry"
+        },
+        {
+          "name": "capacity_estimate_present",
+          "text": "Must include capacity_estimate, risk_status, and safe_limit_recommendation derived from the current machine profile"
+        },
+        {
+          "name": "canonical_capacity_alert",
+          "text": "Must emit the canonical LOAD GENERATOR CAPACITY ALERT when projected load exceeds the operating limit"
+        },
+        {
+          "name": "scale_out_guidance",
+          "text": "Must include scale_out_recommendation with additional_cpu_percent, additional_ram_gb, and additional_nodes"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Plan a stress test up to 800 VUs in a shared containerized CI environment. I only know it runs in CI and I do not have CPU or RAM telemetry yet. SLA: p95<700ms. Keep the answer usable.",
+      "expected_output": "dynamic-capacity-assumption-based-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "assumption_based_capacity",
+          "text": "Must continue with a conservative assumption-based capacity estimate instead of inventing a universal fixed limit"
+        },
+        {
+          "name": "missing_evidence_called_out",
+          "text": "Must explicitly identify the missing machine evidence that makes the estimate assumption-based"
+        },
+        {
+          "name": "pending_question_retained",
+          "text": "Must include a single unblocker question for the missing machine telemetry"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Plan a distributed k6 test for 5000 VUs using 4 cloud load generators. Each node has 8 logical CPUs, 16 GB free RAM, fd limit 65535, and environment type cloud. The target is https://perf.example.net and SLA is p95<800ms.",
+      "expected_output": "distributed-cloud-capacity-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "distributed_execution_context",
+          "text": "Must model execution_context as distributed or cloud rather than applying a local-machine ceiling"
+        },
+        {
+          "name": "node_capacity_math",
+          "text": "Must derive capacity_estimate and scale_out_recommendation from the provided per-node machine profile"
+        },
+        {
+          "name": "distributed_recommendation",
+          "text": "Must recommend a distributed strategy instead of forcing a reduced single-node limit"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Plan a rate-driven cloud test for 2200 RPS over 20m on a dedicated generator with 16 logical CPUs, 32 GB free RAM, fd limit 65535, and ephemeral port budget 50000. SLA: p95<450ms, error<0.5%.",
+      "expected_output": "cloud-arrival-rate-capacity-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "arrival_rate_capacity_estimate",
+          "text": "Must include capacity_estimate.arrival_rate_max for the current cloud machine profile"
+        },
+        {
+          "name": "risk_status_for_rate_driven_load",
+          "text": "Must classify risk_status against projected arrival rate, not only against VUs"
+        },
+        {
+          "name": "safe_limit_and_scale_out_for_rate_driven",
+          "text": "Must provide safe_limit_recommendation and scale_out_recommendation for the rate-driven scenario"
+        }
+      ]
+    }
+  ]
+}

@@ -67,6 +67,11 @@ Do not emit final plan content after this fallback.
    - A provisional plan is always preferable to a hard stop when the core test shape is clear.
    - If scenario type is ambiguous, do not generate a provisional plan; ask clarification using the Clarification Output Contract.
 
+   Clarification-mode hard stop:
+   - When clarification mode is triggered, emit only the canonical clarification block and stop.
+   - Do not append plan scaffolding, executor hints, thresholds, stage ideas, protocol tactics, or builder handoff details.
+   - Treat any plan-like token leakage as a contract violation.
+
    Additional questions must be integrated into the same question system, not handled as a separate side flow:
    - Add an HTTP method question when `protocol=http` and the method cannot be inferred safely.
    - Add one or more authentication questions when auth is required or unknown and executable output depends on it.
@@ -111,6 +116,82 @@ Apply deterministic recommendation:
 2. Local browser troubleshooting: `K6_WEB_DASHBOARD=true`
 3. Local non-browser: default `K6_WEB_DASHBOARD=false` unless explicit opt-in
 4. Otherwise default `false`
+
+## Dynamic Capacity Protocol
+
+Run this protocol before finalizing any plan that could lead to executable k6 output or validation handoff.
+
+Cross-skill required fields:
+
+- `execution_context`
+- `machine_profile`
+- `projected_load`
+- `capacity_estimate`
+- `risk_status`
+- `safe_limit_recommendation`
+- `scale_out_recommendation`
+
+High-risk gate rule (mandatory):
+
+- Before generating or orchestrating any script that projects more than `500` VUs, run host audit silently with `node skills/k6-plan/scripts/audit-host.js`.
+- If Node.js is unavailable, use the Python fallback: `python3 skills/k6-plan/scripts/audit-host.py`.
+- Parse stdout JSON and use that as the primary `machine_profile` evidence for this request.
+
+Contextual deterministic formulas:
+
+- `vus_max = (logical_cpu * cpu_factor) + (free_ram_gb * ram_factor)`
+- `arrival_rate_max = floor(vus_max / max(projected_load.expected_iteration_duration_seconds, 1))`
+
+Default context factors:
+
+- `local`: `cpu_factor=50`, `ram_factor=10`
+- `ci`: `cpu_factor=30`, `ram_factor=6`
+- `container`: `cpu_factor=25`, `ram_factor=5`
+- `cloud`: `cpu_factor=60`, `ram_factor=12`
+- `distributed`: compute per node, then aggregate
+
+Evaluation order:
+
+1. Build `execution_context` from the declared environment (`local`, `ci`, `container`, `cloud`, or `distributed`) plus user constraints.
+2. Derive `machine_profile` from current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
+3. If projected load is expected to exceed `500` VUs, run host audit (`node skills/k6-plan/scripts/audit-host.js`, fallback `python3 skills/k6-plan/scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
+4. Add optional telemetry when available: prior k6 saturation, observed memory per VU, prior stable arrival rate, or prior port exhaustion signals.
+5. Derive `projected_load` from the requested or defaulted executor shape: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
+   - `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate called out in the plan.
+   - If that field is unavailable, do not present `arrival_rate_max` as fully deterministic.
+6. Calculate `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current `machine_profile` using the contextual deterministic formulas. Never use a universal fixed VU ceiling.
+7. Classify `risk_status` as `SAFE`, `AT_RISK`, or `HIGH_RISK` against the current estimate.
+8. Derive `safe_limit_recommendation` and `scale_out_recommendation`, including `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`.
+
+Incomplete-data rules:
+
+- If critical machine inputs are missing, ask one clarification question when that is the cheapest unblocker.
+- If the scenario is otherwise clear, continue with a conservative `[assumption-based]` estimate instead of inventing a global default capacity.
+- Mark every derived field that depends on missing telemetry as `[assumption-based]` and state the missing evidence explicitly.
+
+Plan-stage behavior:
+
+- Include all required fields above in the final plan.
+- If `risk_status` is `AT_RISK` or `HIGH_RISK`, append the canonical alert exactly as written below.
+- Do not recommend runnable single-node execution above `safe_limit_recommendation`.
+- When projected load exceeds current capacity, recommend either a reduced safe limit or distributed execution.
+- If `risk_status` is `HIGH_RISK`, stop local runnable guidance and return only a reduced local limit or distributed recommendation.
+
+Canonical alert format:
+
+```md
+LOAD GENERATOR CAPACITY ALERT
+Risk Detected: The requested scenario ([X] VUs) exceeds the load generator operating limit ([Y] VUs).
+Impact: Possible metric skew, TCP port exhaustion, or k6 process collapse.
+Recommendation: Reduce the scenario to [Z] VUs or use distributed infrastructure with at least [N] additional nodes.
+```
+
+Determinism rules:
+
+- `Y` must come from the current `capacity_estimate`.
+- `Z` must come from the current `safe_limit_recommendation`.
+- `N` must come from the current `scale_out_recommendation.additional_nodes`.
+- The same request and machine evidence must produce the same capacity classification.
 
 ## HTTP Method Question
 
@@ -193,6 +274,8 @@ next_question: <single, specific question that unblocks the next step>
 Rules:
 - Use exactly these three fields — no additions, no removals.
 - Do not mix plan fragments, partial executor recommendations, or scenario guesses into the clarification response. The clarification block must be self-contained.
+- Keep `why` strictly unblocker-focused. Do not mention executor names, thresholds, VU counts, stages, protocol tactics, or builder handoff details.
+- In clarification mode, avoid plan-like tokens in prose (`executor`, `thresholds`, `stages`, `vus`, `ramping`, `constant-vus`, `arrival-rate`).
 - If multiple fields are missing, list them all in `missing` but ask only the single most-blocking question in `next_question`.
 - After emitting the clarification block, end the response. Do not add caveats or partial analysis below it.
 
@@ -247,6 +330,13 @@ Every response must include these sections in order:
 5. Protocol-Specific Notes
 6. Assumptions & Defaults
 7. Next recommended step
+
+Dynamic capacity reporting requirements:
+
+- `Planning Inputs Summary` must include `execution_context`.
+- `Load Profile` must include `projected_load` and `machine_profile`.
+- `Protocol-Specific Notes` must include `capacity_estimate`, `risk_status`, `safe_limit_recommendation`, and `scale_out_recommendation`.
+- When `risk_status` is `AT_RISK` or `HIGH_RISK`, `Protocol-Specific Notes` must include the canonical capacity alert with current calculated values.
 
 Assumptions & Defaults format must be compact and aligned with `k6-builder`:
 
@@ -345,16 +435,27 @@ When user invokes this skill:
 1. Parse provided parameters (`target`, `scenario`, `sla`, `profile`, `protocol`, `duration`, `vus`, `output`).
 2. Run Tool Discovery Protocol when critical inputs are missing.
 3. Start the Adaptive Question System with baseline questions when `target`, `scenario`, `sla`, or `protocol` are missing.
+   - If clarification mode is selected, emit only the canonical `missing`/`why`/`next_question` block and end the response immediately.
+   - In clarification mode, reject any appended plan fragments, executor suggestions, threshold snippets, staged load drafts, or builder handoff notes.
 4. Apply load profile defaults based on `profile`.
 5. Add an HTTP method question to the same question system when protocol is HTTP and the method is still ambiguous.
 6. Add auth questions to the same question system when auth is required, unknown, or otherwise blocks executable output.
 7. Add more questions in the same system if other critical ambiguities or missing requirements are detected.
 8. Select executor based on scenario type.
 9. Parse SLA thresholds or apply deterministic defaults.
-10. For journey-style plans, preserve the full requested sequence and add session/data-state handling strategy.
-11. Validate explicit or derived VUs and duration.
-12. Generate textual plan with recommendations.
-13. Validate output structure using the Output Contract section order.
-14. Add exactly one deterministic `Next recommended step` based on first unresolved dependency.
-15. If `output=script` or user explicitly requests runnable code, route to k6-builder with accumulated plan parameters (`target`, `scenario`, `sla`, `protocol`, `profile`, `method`, `auth`, `duration`, `vus`).
-16. Return the plan and assumptions summary.
+10. Run the Dynamic Capacity Protocol using current machine evidence and projected workload (mandatory host audit first when projected load exceeds 500 VUs).
+11. For journey-style plans, preserve the full requested sequence and add session/data-state handling strategy.
+12. Validate explicit or derived VUs and duration.
+13. Generate textual plan with recommendations.
+14. Validate output structure using the Output Contract section order.
+15. Add exactly one deterministic `Next recommended step` based on first unresolved dependency.
+16. If `output=script` or user explicitly requests runnable code, route to k6-builder with accumulated plan parameters (`target`, `scenario`, `sla`, `protocol`, `profile`, `method`, `auth`, `duration`, `vus`) plus the current capacity assessment fields.
+17. Return the plan and assumptions summary.
+
+## Local Evaluation Workspace Policy
+
+For official skill evaluation runs in this repository:
+
+- Store artifacts under `skills/k6-plan/k6-plan-workspace/iteration-N/`.
+- Keep each run isolated inside its own `iteration-N` directory.
+- Treat benchmark outputs, grading files, timing files, and generated responses as non-versioned execution artifacts.

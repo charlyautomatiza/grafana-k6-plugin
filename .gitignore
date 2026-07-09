@@ -30,6 +30,16 @@ summary.json
 *.har
 *.html
 k6-results/
+skills/k6-plan/k6-plan-workspace/
+skills/k6-builder/k6-builder-workspace/
+skills/k6-validate/k6-validate-workspace/
+**/iteration-*/
+**/benchmark.json
+**/benchmark.md
+**/grading.json
+**/timing.json
+**/response.txt
+**/review.html
 
 # Temporary files
 tmp/

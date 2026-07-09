@@ -20,26 +20,42 @@ When no explicit profile is specified, the following environment-to-profile mapp
 
 This mapping ensures consistent profile selection across different deployment contexts. Users can override by explicitly specifying a profile (e.g., `--profile=standard`).
 
-## VU Capacity Boundaries
+## Dynamic Capacity Assessment Baseline
 
-Load generator capacity varies by execution context. Recommended VU limits:
+Load generator capacity must be calculated from the current execution context rather than from a universal VU table.
 
-| Context | Recommended Max VUs | Rationale |
-|---------|-------------------|-----------|
-| Local (laptop/desktop) | 50-100 | Limited CPU/memory; avoid overwhelming local machine |
-| CI/CD (standard runner) | 100-200 | Shared resources; keep tests fast and reliable |
-| Cloud (dedicated instance) | 500-1000+ | Higher capacity; can scale with larger instance types |
+Required inputs:
 
-**Behavior on Out-of-Range Values:**
-- If user requests VUs exceeding context limits, the skill should:
-  1. Issue a `WARNING` noting the potential resource constraint
-  2. Suggest alternative: scale horizontally (multiple load generators) or use cloud execution
-  3. Proceed with user-specified value (explicit override) unless it's clearly invalid (e.g., negative VUs)
+- `logical_cpu`
+- `free_ram_gb`
+- `fd_limit`
+- `ephemeral_port_budget`
+- environment type (`local`, `ci`, `container`, `cloud`, or `distributed`)
+- user-declared restrictions
 
-**Example Warning:**
-```
-⚠️  WARNING: Requested 500 VUs exceeds recommended limit for local execution (50-100 VUs).
-Consider running this test on a cloud load generator or reducing VU count to avoid resource exhaustion.
+Optional telemetry:
+
+- prior stable VU count
+- prior stable arrival rate
+- observed CPU saturation
+- observed memory per VU
+- prior port exhaustion or socket-pressure signals
+
+Required behavior:
+
+1. Derive `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current machine evidence.
+2. Derive `safe_limit_recommendation` from the same estimate.
+3. Derive `scale_out_recommendation.additional_nodes`, `additional_cpu_percent`, and `additional_ram_gb` whenever projected load exceeds the safe operating range.
+4. If critical inputs are missing, use a conservative `[assumption-based]` estimate and state what evidence is missing.
+5. Do not rely on a global fixed maximum such as a single laptop or CI runner VU ceiling.
+
+Canonical alert when risk exists:
+
+```md
+LOAD GENERATOR CAPACITY ALERT
+Risk Detected: The requested scenario ([X] VUs) exceeds the load generator operating limit ([Y] VUs).
+Impact: Possible metric skew, TCP port exhaustion, or k6 process collapse.
+Recommendation: Reduce the scenario to [Z] VUs or use distributed infrastructure with at least [N] additional nodes.
 ```
 
 ## Parsing Examples
