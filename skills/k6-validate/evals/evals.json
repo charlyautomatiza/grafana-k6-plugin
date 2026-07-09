@@ -20,8 +20,8 @@
           "text": "Must detect missing sleep and distinguish whether it applies: executors like ramping-vus and constant-vus require sleep between iterations, while constant-arrival-rate does not (pace is controlled globally)"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -52,8 +52,8 @@
           "text": "Must detect anonymous export default function"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -80,8 +80,8 @@
           "text": "Must flag missing browser SLA observability"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -108,8 +108,8 @@
           "text": "Must detect missing sleep or hygiene rules"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -136,8 +136,8 @@
           "text": "Must warn about gRPC lifecycle/hygiene"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -164,8 +164,8 @@
           "text": "Must flag missing transaction-level thresholds"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -188,8 +188,8 @@
           "text": "Must flag hardcoded production URL as risk and mention the specific danger of accidental load test execution against production (not just suggest using __ENV)"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -216,8 +216,8 @@
           "text": "Must flag websocket lifecycle/hygiene gaps"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -244,8 +244,8 @@
           "text": "Must warn about an extremely aggressive ramp shape or missing graceful ramp-down"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -272,8 +272,8 @@
           "text": "Must provide the correct import statements as fix_snippet"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each reported finding must include one valid severity label (ERROR, WARNING, or INFO)"
         }
       ]
     },
@@ -292,8 +292,8 @@
           "text": "Must compare script thresholds against the stated SLA and call out the specific numeric mismatch"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -320,8 +320,8 @@
           "text": "Must recommend protocol-appropriate thresholds for both HTTP and WebSocket (not just http_req_duration for WS)"
         },
         {
-          "name": "severity_assigned",
-          "text": "Each finding must include severity ERROR/WARNING/INFO"
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
         },
         {
           "name": "fix_example_present",
@@ -350,7 +350,6 @@
           "text": "Must present findings grouped by severity"
         }
       ],
-      "files": [],
       "expected_output": "http-security-and-structure-gaps"
     },
     {
@@ -392,6 +391,86 @@
       ],
       "files": [],
       "expected_output": "websocket-hygiene-gaps"
+    },
+    {
+      "id": 15,
+      "prompt": "Validate this runnable-output summary for capacity coherence: execution_context=local workstation, machine_profile={ logical_cpu: 8, free_ram_gb: 6, fd_limit: 10240, ephemeral_port_budget: 16000 }, projected_load={ target_vus: 1800, duration: '15m' }, capacity_estimate={ vus_max: 420 }, risk_status=SAFE, safe_limit_recommendation={ vus: 350 }, scale_out_recommendation={ additional_cpu_percent: 0, additional_ram_gb: 0, additional_nodes: 0 }. No capacity alert is present.",
+      "expected_output": "capacity-risk-status-mismatch",
+      "files": [],
+      "assertions": [
+        {
+          "name": "risk_status_mismatch_detected",
+          "text": "Must flag that risk_status SAFE contradicts projected_load.target_vus exceeding capacity_estimate.vus_max"
+        },
+        {
+          "name": "missing_capacity_alert_detected",
+          "text": "Must flag the missing canonical capacity alert when risk is present"
+        },
+        {
+          "name": "numeric_mismatch_called_out",
+          "text": "Must call out the specific numeric mismatch between 1800 requested VUs and 420 maximum VUs"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "Validate this executable-output summary: execution_context=ci container, projected_load={ target_vus: 700 }, capacity_estimate={ vus_max: 250 }, risk_status=AT_RISK, safe_limit_recommendation={ vus: 220 }, scale_out_recommendation={ additional_nodes: 2 }. machine_profile is omitted and the output does not say assumption-based.",
+      "expected_output": "missing-machine-profile-capacity-audit",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_machine_profile_detected",
+          "text": "Must flag missing machine_profile as a dynamic capacity validation failure for executable output"
+        },
+        {
+          "name": "assumption_based_requirement",
+          "text": "Must require explicit assumption-based justification when critical machine evidence is missing"
+        },
+        {
+          "name": "capacity_reliability_flag",
+          "text": "Must explicitly state that missing machine evidence makes the AT_RISK assessment unreliable, using the term unreliable"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "Validate this distributed recommendation: execution_context=distributed cloud, machine_profile={ logical_cpu: 8, free_ram_gb: 16, fd_limit: 65535, ephemeral_port_budget: 50000 }, projected_load={ target_vus: 2400 }, capacity_estimate={ vus_max: 700 }, risk_status=AT_RISK, safe_limit_recommendation={ vus: 650 }, scale_out_recommendation={ additional_cpu_percent: 40, additional_ram_gb: 6, additional_nodes: 1 }. A canonical capacity alert is present.",
+      "expected_output": "distributed-additional-nodes-formula-check",
+      "files": [],
+      "assertions": [
+        {
+          "name": "additional_nodes_formula_check",
+          "text": "Must flag that additional_nodes is incoherent with ceil(2400/700)-1 and provide the corrected value"
+        },
+        {
+          "name": "distributed_capacity_math_explicit",
+          "text": "Must explain the scale-out math explicitly rather than only saying the recommendation looks wrong"
+        },
+        {
+          "name": "severity_label_present",
+          "text": "Each finding row must include exactly one valid severity label (ERROR, WARNING, or INFO); reports are not required to include all three levels"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "Validate this rate-driven cloud output: execution_context=cloud, machine_profile={ logical_cpu: 16, free_ram_gb: 32, fd_limit: 65535, ephemeral_port_budget: 50000 }, projected_load={ target_arrival_rate: 2600, duration: '20m' }, capacity_estimate={ arrival_rate_max: 900 }, risk_status=AT_RISK, safe_limit_recommendation={ arrival_rate: 800 }, scale_out_recommendation={ additional_nodes: 1 }. The output includes no additional_cpu_percent or additional_ram_gb and no canonical capacity alert.",
+      "expected_output": "rate-driven-capacity-omissions",
+      "files": [],
+      "assertions": [
+        {
+          "name": "rate_driven_formula_check",
+          "text": "Must flag that additional_nodes is incoherent with ceil(2600/900)-1 and provide the corrected value"
+        },
+        {
+          "name": "missing_capacity_resources",
+          "text": "Must warn that additional CPU and RAM guidance is missing for an at-risk rate-driven output"
+        },
+        {
+          "name": "missing_canonical_capacity_alert",
+          "text": "Must flag the missing canonical LOAD GENERATOR CAPACITY ALERT"
+        }
+      ]
     }
   ]
 }

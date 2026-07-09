@@ -21,7 +21,7 @@
         },
         {
           "name": "runnable_artifact",
-          "text": "Must produce runnable script artifact and execution hints"
+          "text": "Must produce a runnable script artifact and execution hints that include at least one concrete k6 run command and required env vars"
         }
       ]
     },
@@ -200,6 +200,90 @@
       ],
       "files": [],
       "expected_output": "browser-smoke-runnable"
+    },
+    {
+      "id": 8,
+      "prompt": "Build a runnable k6 HTTP load script for a local workstation with 8 logical CPUs, 6 GB free RAM, fd limit 10240, and ephemeral port budget 16000. Target load is 1200 VUs for 15m against https://perf.example.com/checkout. SLA: p95<600ms and error<1%.",
+      "expected_output": "builder-local-at-risk-capacity-gate",
+      "files": [],
+      "assertions": [
+        {
+          "name": "capacity_gate_fields",
+          "text": "Must include execution_context, machine_profile, projected_load, capacity_estimate, risk_status, and safe_limit_recommendation"
+        },
+        {
+          "name": "canonical_capacity_alert",
+          "text": "Must emit the canonical LOAD GENERATOR CAPACITY ALERT when projected load exceeds the operating limit"
+        },
+        {
+          "name": "mitigation_guidance",
+          "text": "Must include scale_out_recommendation with additional_cpu_percent, additional_ram_gb, and additional_nodes"
+        },
+        {
+          "name": "at_risk_warning_required",
+          "text": "Must not emit an at-risk runnable artifact silently; the warning and mitigation must be explicit"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Build a runnable k6 stress script for 6000 VUs on a local Docker Desktop environment with 4 logical CPUs, 4 GB free RAM, fd limit 4096, and ephemeral port budget 8000. Target is https://stress.example.com/api. SLA: p95<900ms.",
+      "expected_output": "builder-high-risk-capacity-block",
+      "files": [],
+      "assertions": [
+        {
+          "name": "high_risk_block",
+          "text": "Must block single-node runnable artifact emission when the capacity gate classifies the scenario as HIGH_RISK"
+        },
+        {
+          "name": "canonical_capacity_alert",
+          "text": "Must emit the canonical LOAD GENERATOR CAPACITY ALERT for the blocked scenario"
+        },
+        {
+          "name": "reduced_or_distributed_path",
+          "text": "Must replace the runnable artifact with a reduced-load or distributed execution path"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Build a distributed k6 configuration for 9000 VUs across cloud load generators. Each node has 8 logical CPUs, 16 GB free RAM, fd limit 65535, and environment type cloud. Use https://api.example.net/orders and SLA p95<750ms.",
+      "expected_output": "builder-distributed-cloud-config",
+      "files": [],
+      "assertions": [
+        {
+          "name": "distributed_capacity_model",
+          "text": "Must model per-node capacity instead of applying a single fixed global VU limit"
+        },
+        {
+          "name": "node_count_guidance",
+          "text": "Must include scale_out_recommendation.additional_nodes derived from the current capacity estimate"
+        },
+        {
+          "name": "distributed_runnable_output",
+          "text": "Must produce a runnable distributed configuration when the cloud/distributed capacity gate allows it"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Build a rate-driven k6 config for 2600 RPS over 20m on a cloud generator with 16 logical CPUs, 32 GB free RAM, fd limit 65535, and ephemeral port budget 50000. Target is https://rate.example.net and SLA p95<450ms, error<0.5%.",
+      "expected_output": "builder-rate-driven-cloud-capacity",
+      "files": [],
+      "assertions": [
+        {
+          "name": "arrival_rate_capacity_fields",
+          "text": "Must include projected arrival rate and capacity_estimate.arrival_rate_max based on the provided machine profile"
+        },
+        {
+          "name": "rate_driven_scale_out_math",
+          "text": "Must include scale_out_recommendation.additional_nodes derived from arrival-rate capacity rather than VU-only math"
+        },
+        {
+          "name": "capacity_gate_coherent_with_output",
+          "text": "Must keep the emitted configuration coherent with the resulting SAFE or AT_RISK capacity assessment"
+        }
+      ]
     }
   ]
 }

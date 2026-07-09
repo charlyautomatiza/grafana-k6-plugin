@@ -95,16 +95,26 @@ export const options = {
 
 ### Rule 5: VU Count Realism
 ```javascript
-// ⚠️ WARNING: Very high VU count
+// ⚠️ WARNING: Projected VU count exceeds the verified machine envelope
 export const options = {
-  vus: 5000,      // WARNING: unlikely to run stably
+  vus: 5000,      // WARNING: validate against current capacity_estimate before execution
   duration: '5m',
 };
 
 // ℹ️ Suggestion
-// Validate load generator has sufficient resources (CPU, memory)
+// Validate load generator has sufficient resources using execution_context + machine_profile
 // Consider distributed load (multiple generators)
 ```
+
+For any projection above `500` VUs, validation should require evidence of pre-generation host audit (`node scripts/audit-host.js`, fallback `python3 scripts/audit-host.py`).
+
+### Rule 5b: Runtime coordinated omission risk
+
+Even when agent-time capacity audit was executed, runtime stress may change latency behavior.
+
+- If p99/p99.9 grows abruptly with timeout bursts, report coordinated-omission risk as `WARNING`.
+- If request pacing and timeout settings hide stalled requests, escalate to `ERROR` for reliability-critical validations.
+- Always clarify that host audit was pre-generation evidence, not runtime telemetry.
 
 ### Rule 6: Duration Realism
 ```javascript
@@ -165,6 +175,14 @@ stages: [
   Stage 2–3: VU count decreases then increases
   Expected: Monotonic progression (up or down)
   Suggestion: Clarify if this is intentional (e.g., cascading overload) or simplify to standard pattern
+```
+
+When runtime stress evidence is present, append this caution:
+
+```
+⚠️ WARNING: Potential coordinated omission detected
+  Agent-time capacity audit does not guarantee runtime stability.
+  Re-run with stricter timeout tracking and confirm p99/p99.9 behavior under sustained pressure.
 ```
 
 ## Executor-Specific Validation
@@ -243,8 +261,8 @@ export const options = {
 };
 
 // Calculation: 1000 req/s ÷ 5 VUs = 200 req/vu per second
-// Typical VU capacity: ~50–100 req/s, so 5 VUs can support ~250–500 req/s total
-// Suggestion: Increase preAllocatedVUs and maxVUs
+// Validate this rate against the current capacity_estimate.arrival_rate_max and observed per-VU throughput
+// Suggestion: Increase preAllocatedVUs and maxVUs only after current capacity evidence is verified
 export const options = {
   scenarios: {
     high_rate_api: {

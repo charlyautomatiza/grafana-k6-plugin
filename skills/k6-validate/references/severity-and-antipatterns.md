@@ -36,7 +36,7 @@
 | No VUs and no duration | ERROR | Cannot determine test scope | Specify `vus` + `duration` OR `stages` |
 | VUs defined, no duration | ERROR | Open-ended test, unclear exit | Add `duration` or `iterations` |
 | Stages defined, no executor | WARNING | Stages imply ramping, but executor unclear | Use `ramping-vus` or `ramping-arrival-rate` |
-| Very high VU count (>1000) | WARNING | May exceed load generator capacity | Validate load generator resources |
+| Projected load exceeds declared capacity estimate | WARNING | Current workload may exceed the verified machine envelope | Recalculate dynamic capacity or scale out |
 | Very long duration (>1h) | INFO | Consider soak test vs full-load profile | Clarify test objective |
 
 ### Protocol-Specific

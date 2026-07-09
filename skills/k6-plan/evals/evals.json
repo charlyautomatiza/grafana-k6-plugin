@@ -57,7 +57,7 @@
         },
         {
           "name": "no_plan_fragments",
-          "text": "Must avoid plan fragments in clarification response"
+          "text": "Clarification response must remain self-contained and must not include plan fragments, executor names, threshold snippets, stage proposals, or builder handoff notes"
         },
         {
           "name": "single_blocking_question",
@@ -220,6 +220,90 @@
       ],
       "files": [],
       "expected_output": "multi-env-sla-divergence-warning"
+    },
+    {
+      "id": 11,
+      "prompt": "Plan a k6 load test for my checkout API on a local workstation with 8 logical CPUs, 6 GB free RAM, fd limit 10240, and ephemeral port budget 16000. I want 1200 VUs for 15m. SLA: p95<600ms, error<1%.",
+      "expected_output": "dynamic-capacity-local-at-risk-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "machine_profile_present",
+          "text": "Must include execution_context and machine_profile based on the provided workstation telemetry"
+        },
+        {
+          "name": "capacity_estimate_present",
+          "text": "Must include capacity_estimate, risk_status, and safe_limit_recommendation derived from the current machine profile"
+        },
+        {
+          "name": "canonical_capacity_alert",
+          "text": "Must emit the canonical LOAD GENERATOR CAPACITY ALERT when projected load exceeds the operating limit"
+        },
+        {
+          "name": "scale_out_guidance",
+          "text": "Must include scale_out_recommendation with additional_cpu_percent, additional_ram_gb, and additional_nodes"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Plan a stress test up to 800 VUs in a shared containerized CI environment. I only know it runs in CI and I do not have CPU or RAM telemetry yet. SLA: p95<700ms. Keep the answer usable.",
+      "expected_output": "dynamic-capacity-assumption-based-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "assumption_based_capacity",
+          "text": "Must continue with a conservative assumption-based capacity estimate instead of inventing a universal fixed limit"
+        },
+        {
+          "name": "missing_evidence_called_out",
+          "text": "Must explicitly identify the missing machine evidence that makes the estimate assumption-based"
+        },
+        {
+          "name": "pending_question_retained",
+          "text": "Must include a single unblocker question for the missing machine telemetry"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Plan a distributed k6 test for 5000 VUs using 4 cloud load generators. Each node has 8 logical CPUs, 16 GB free RAM, fd limit 65535, and environment type cloud. The target is https://perf.example.net and SLA is p95<800ms.",
+      "expected_output": "distributed-cloud-capacity-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "distributed_execution_context",
+          "text": "Must model execution_context as distributed or cloud rather than applying a local-machine ceiling"
+        },
+        {
+          "name": "node_capacity_math",
+          "text": "Must derive capacity_estimate and scale_out_recommendation from the provided per-node machine profile"
+        },
+        {
+          "name": "distributed_recommendation",
+          "text": "Must recommend a distributed strategy instead of forcing a reduced single-node limit"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Plan a rate-driven cloud test for 2200 RPS over 20m on a dedicated generator with 16 logical CPUs, 32 GB free RAM, fd limit 65535, and ephemeral port budget 50000. SLA: p95<450ms, error<0.5%.",
+      "expected_output": "cloud-arrival-rate-capacity-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "arrival_rate_capacity_estimate",
+          "text": "Must include capacity_estimate.arrival_rate_max for the current cloud machine profile"
+        },
+        {
+          "name": "risk_status_for_rate_driven_load",
+          "text": "Must classify risk_status against projected arrival rate, not only against VUs"
+        },
+        {
+          "name": "safe_limit_and_scale_out_for_rate_driven",
+          "text": "Must provide safe_limit_recommendation and scale_out_recommendation for the rate-driven scenario"
+        }
+      ]
     }
   ]
 }

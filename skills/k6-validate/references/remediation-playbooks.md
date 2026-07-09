@@ -190,3 +190,43 @@ export function teardown() {
   client.close();
 }
 ```
+
+## Playbook 8: Missing Host Audit for >500 VUs
+
+**Problem**
+- Scenarios above 500 VUs were generated without pre-generation host audit evidence.
+
+**Before**
+```md
+Projected load: 1200 VUs
+machine_profile: [assumption-based]
+```
+
+**After**
+```bash
+node scripts/audit-host.js
+# fallback
+python3 scripts/audit-host.py
+```
+
+Use resulting JSON to populate `machine_profile`, recompute `capacity_estimate`, and regenerate risk classification.
+
+## Playbook 9: Coordinated Omission Risk Under Runtime Stress
+
+**Problem**
+- Tail latency and timeout bursts suggest runtime overload; agent-time capacity audit alone may mask true user impact.
+
+**Before**
+```md
+Status: PASS
+Notes: Capacity gate completed pre-generation.
+```
+
+**After**
+```md
+Status: WARN
+Notes:
+- Potential coordinated omission detected (p99/p99.9 drift + timeout bursts).
+- Agent-time host audit is valid, but runtime stress may still bias latency interpretation.
+- Re-run with explicit timeout checks and compare sustained-rate histograms.
+```

@@ -64,6 +64,70 @@ Apply deterministic recommendation:
 3. Local non-browser: default `K6_WEB_DASHBOARD=false` unless explicit opt-in
 4. Otherwise default `false`
 
+## Dynamic Capacity Protocol
+
+Audit this protocol whenever the input is an executable k6 artifact, a runnable plan, or a validation request that includes capacity claims.
+
+Cross-skill required fields:
+
+- `execution_context`
+- `machine_profile`
+- `projected_load`
+- `capacity_estimate`
+- `risk_status`
+- `safe_limit_recommendation`
+- `scale_out_recommendation`
+
+High-risk gate audit expectation:
+
+- If projected load exceeds `500` VUs, validation must expect evidence that host audit was executed before generation (`node scripts/audit-host.js`, or `python3 scripts/audit-host.py` when Node.js is unavailable).
+- Missing pre-generation audit evidence for `>500` VU scenarios is a validation failure for executable artifacts.
+
+Contextual deterministic formulas (audit target):
+
+- `vus_max = (logical_cpu * cpu_factor) + (free_ram_gb * ram_factor)`
+- `arrival_rate_max = floor(vus_max / max(expected_iteration_duration_seconds, 1))`
+
+Default context factors to validate:
+
+- `local`: `cpu_factor=50`, `ram_factor=10`
+- `ci`: `cpu_factor=30`, `ram_factor=6`
+- `container`: `cpu_factor=25`, `ram_factor=5`
+- `cloud`: `cpu_factor=60`, `ram_factor=12`
+- `distributed`: per-node estimate aggregated
+
+Validation expectations:
+
+1. `execution_context` must identify whether the run is `local`, `ci`, `container`, `cloud`, or `distributed`.
+2. `machine_profile` must reflect current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
+3. `projected_load` must reflect the actual executor shape being reviewed: target VUs, arrival rate, duration, and stages.
+4. `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` must be tied to the current `machine_profile`, not to a universal fixed threshold.
+5. `risk_status` must be coherent with the numeric relationship between `projected_load` and `capacity_estimate`.
+6. `safe_limit_recommendation` and `scale_out_recommendation` must include `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes` when risk is present.
+7. For `projected_load.target_vus > 500`, pre-generation host audit evidence must be present and consistent with `machine_profile`.
+
+Required formula checks:
+
+- VU-driven: `additional_nodes = ceil(projected_load.target_vus / capacity_estimate.vus_max) - 1`
+- Rate-driven: `additional_nodes = ceil(projected_load.target_arrival_rate / capacity_estimate.arrival_rate_max) - 1`
+- Clamp `additional_nodes` at `0` minimum.
+
+Canonical alert requirement when risk exists:
+
+```md
+LOAD GENERATOR CAPACITY ALERT
+Risk Detected: The requested scenario ([X] VUs) exceeds the load generator operating limit ([Y] VUs).
+Impact: Possible metric skew, TCP port exhaustion, or k6 process collapse.
+Recommendation: Reduce the scenario to [Z] VUs or use distributed infrastructure with at least [N] additional nodes.
+```
+
+Incomplete-data rules:
+
+- If a field is missing, accept a conservative `[assumption-based]` substitute only when the missing evidence is called out explicitly.
+- If executable output claims `SAFE` without enough machine evidence, report that as a validation failure.
+- If executable output claims `AT_RISK` or `HIGH_RISK` with incomplete machine evidence, report that the risk assessment is unreliable until missing evidence is provided.
+- If runtime latency indicates overload (for example heavy tail growth, timeout spikes, or saturation signals), warn about potential coordinated omission even when pre-generation capacity evidence exists.
+
 ## Validation Rules
 
 <validation-rules>
@@ -84,6 +148,8 @@ Apply deterministic recommendation:
    - Timeouts set on requests
    - Tagged requests for metric segmentation; if missing for multi-endpoint flows, report `WARNING`
    - Profile/load-context clarity present (scenario type and expected profile intensity are inferable); if missing, report `WARNING`
+   - Capacity-assessment clarity present for executable or near-executable outputs; if missing, report at least `WARNING`
+   - Runtime-risk awareness present: when high latency tail or error bursts appear, include a coordinated-omission caution tied to runtime stress vs agent-time audit.
 
 3. **Protocol-Specific**:
    - HTTP: timeouts set, checks included
@@ -133,6 +199,20 @@ Always enforce these validations as mandatory checks:
    - Browser scripts must close `page`/`context` in all execution paths.
    - gRPC scripts must show connect/invoke/close lifecycle consistency.
    - WebSocket scripts must include open/message/error/close handling and an explicit bounded lifetime.
+6. **Dynamic capacity assessment is required for executable outputs**
+   - Flag as error when `execution_context`, `machine_profile`, `projected_load`, or `capacity_estimate` is missing without explicit `[assumption-based]` justification.
+   - Flag as error when `risk_status` contradicts the numeric comparison between projected load and current capacity.
+   - Flag as error when `AT_RISK` or `HIGH_RISK` outputs omit the canonical capacity alert.
+   - Flag as error when `additional_nodes` does not match the required formula for VU-driven or rate-driven execution.
+   - Flag as warning when additional CPU or RAM guidance is omitted for `AT_RISK` or `HIGH_RISK` outputs.
+
+## Severity Assignment Rules
+
+- `ERROR`: mandatory invariant failures, hard safety/security violations, or incoherent capacity math.
+- `WARNING`: quality/performance hygiene gaps that do not invalidate core correctness.
+- `INFO`: optional non-blocking improvements.
+- Every finding row must carry exactly one severity label from `ERROR`, `WARNING`, or `INFO`.
+- A report may contain one, two, or three severity levels depending on findings; do not force all three levels to appear.
 
 ## Output Contract
 
@@ -153,6 +233,9 @@ Output artifact requirements:
 - `## Mandatory Invariant Results` must include a checklist item for each invariant from `Required k6 Invariants`, even if the result is ✅ pass.
 - `## Detailed Findings` must group entries by severity in this order: 🔴 CRITICAL (`ERROR`) → 🟡 WARNING → ℹ️ INFO.
 - In each severity group, sort by impact first, then line order.
+- Every reported finding must include exactly one valid severity label (`ERROR`, `WARNING`, or `INFO`).
+- Do not require all three severity levels to appear in the same report.
+- For dynamic-capacity audits with missing machine evidence in `AT_RISK`/`HIGH_RISK` outputs, include the term `unreliable` explicitly in the relevant finding text.
 - `## Suggested Fixes` must include a compact fix-priority matrix with counts and estimated time-to-fix per severity.
 
 **Output budget:**
@@ -214,8 +297,17 @@ Keep this file focused on validation workflow. Place deep guidance in:
 3. Validate syntax and structure.
 4. Validate performance best practices and protocol-specific rules.
 5. Enforce required threshold, load-profile, and lifecycle-hygiene invariants.
-6. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
-7. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
-8. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
-9. Reference remediation playbooks for every fixable finding that matches a known anti-pattern.
-10. Return deterministic report in `validation-report.md` using Markdown and the Output Contract section order.
+6. Audit the Dynamic Capacity Protocol and verify formula coherence when capacity claims are present or required, including mandatory pre-generation host-audit evidence for projected loads above 500 VUs.
+7. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
+8. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
+9. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
+10. Reference remediation playbooks for every fixable finding that matches a known anti-pattern.
+11. Return deterministic report in `validation-report.md` using Markdown and the Output Contract section order.
+
+## Local Evaluation Workspace Policy
+
+For official skill evaluation runs in this repository:
+
+- Store artifacts under `skills/k6-validate/k6-validate-workspace/iteration-N/`.
+- Keep each run isolated inside its own `iteration-N` directory.
+- Treat benchmark outputs, grading files, timing files, and generated responses as non-versioned execution artifacts.
