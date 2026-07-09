@@ -80,13 +80,13 @@ Cross-skill required fields:
 
 High-risk gate audit expectation:
 
-- If projected load exceeds `500` VUs, validation must expect evidence that host audit was executed before generation (`node scripts/audit-host.js`, or `python3 scripts/audit-host.py` when Node.js is unavailable).
+- If projected load exceeds `500` VUs, validation must expect evidence that host audit was executed before generation (`node skills/k6-validate/scripts/audit-host.js`, or `python3 skills/k6-validate/scripts/audit-host.py` when Node.js is unavailable).
 - Missing pre-generation audit evidence for `>500` VU scenarios is a validation failure for executable artifacts.
 
 Contextual deterministic formulas (audit target):
 
 - `vus_max = (logical_cpu * cpu_factor) + (free_ram_gb * ram_factor)`
-- `arrival_rate_max = floor(vus_max / max(expected_iteration_duration_seconds, 1))`
+- `arrival_rate_max = floor(vus_max / max(projected_load.expected_iteration_duration_seconds, 1))`
 
 Default context factors to validate:
 
@@ -100,7 +100,9 @@ Validation expectations:
 
 1. `execution_context` must identify whether the run is `local`, `ci`, `container`, `cloud`, or `distributed`.
 2. `machine_profile` must reflect current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
-3. `projected_load` must reflect the actual executor shape being reviewed: target VUs, arrival rate, duration, and stages.
+3. `projected_load` must reflect the actual executor shape being reviewed: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
+   - `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate.
+   - If that field is missing, validation must treat `arrival_rate_max` as non-deterministic and report the gap.
 4. `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` must be tied to the current `machine_profile`, not to a universal fixed threshold.
 5. `risk_status` must be coherent with the numeric relationship between `projected_load` and `capacity_estimate`.
 6. `safe_limit_recommendation` and `scale_out_recommendation` must include `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes` when risk is present.

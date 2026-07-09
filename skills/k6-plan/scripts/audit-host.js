@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-import { freemem, cpus } from 'node:os';
-import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+const { freemem, cpus } = require('node:os');
+const { execSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
 
 function safeExec(command) {
   try {

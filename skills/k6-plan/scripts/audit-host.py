@@ -4,10 +4,10 @@ import json
 import os
 import platform
 import subprocess
-from typing import Optional
+from typing import List, Optional
 
 
-def safe_exec(command: list[str]) -> Optional[str]:
+def safe_exec(command: List[str]) -> Optional[str]:
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=True)
         return result.stdout.strip()

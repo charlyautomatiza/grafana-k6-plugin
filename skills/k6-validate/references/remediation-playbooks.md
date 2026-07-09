@@ -204,9 +204,9 @@ machine_profile: [assumption-based]
 
 **After**
 ```bash
-node scripts/audit-host.js
+node skills/k6-validate/scripts/audit-host.js
 # fallback
-python3 scripts/audit-host.py
+python3 skills/k6-validate/scripts/audit-host.py
 ```
 
 Use resulting JSON to populate `machine_profile`, recompute `capacity_estimate`, and regenerate risk classification.

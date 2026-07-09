@@ -157,14 +157,14 @@ Cross-skill required fields:
 
 High-risk gate rule (mandatory):
 
-- Before generating or orchestrating any script that projects more than `500` VUs, run host audit silently with `node scripts/audit-host.js`.
-- If Node.js is unavailable, use the Python fallback: `python3 scripts/audit-host.py`.
+- Before generating or orchestrating any script that projects more than `500` VUs, run host audit silently with `node skills/k6-builder/scripts/audit-host.js`.
+- If Node.js is unavailable, use the Python fallback: `python3 skills/k6-builder/scripts/audit-host.py`.
 - Parse stdout JSON and use that as the authoritative `machine_profile` for this generation pass.
 
 Contextual deterministic formulas:
 
 - `vus_max = (logical_cpu * cpu_factor) + (free_ram_gb * ram_factor)`
-- `arrival_rate_max = floor(vus_max / max(expected_iteration_duration_seconds, 1))`
+- `arrival_rate_max = floor(vus_max / max(projected_load.expected_iteration_duration_seconds, 1))`
 
 Default context factors:
 
@@ -178,9 +178,11 @@ Evaluation order:
 
 1. Build `execution_context` from the declared environment (`local`, `ci`, `container`, `cloud`, or `distributed`) plus user constraints.
 2. Derive `machine_profile` from current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
-3. If projected load is expected to exceed `500` VUs, run host audit (`node scripts/audit-host.js`, fallback `python3 scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
+3. If projected load is expected to exceed `500` VUs, run host audit (`node skills/k6-builder/scripts/audit-host.js`, fallback `python3 skills/k6-builder/scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
 4. Add optional telemetry when available: prior k6 saturation, observed memory per VU, prior stable arrival rate, or prior port exhaustion signals.
-5. Derive `projected_load` from the runnable executor shape: target VUs, arrival rate, duration, and stages.
+5. Derive `projected_load` from the runnable executor shape: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
+   - `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate called out in the output.
+   - If that field is unavailable, do not present `arrival_rate_max` as fully deterministic.
 6. Calculate `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current `machine_profile` using contextual deterministic formulas. Never use a universal fixed VU ceiling.
 7. Classify `risk_status` as `SAFE`, `AT_RISK`, or `HIGH_RISK`.
 8. Derive `safe_limit_recommendation` and `scale_out_recommendation`, including `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`.
@@ -199,7 +201,7 @@ Builder-stage gate behavior:
 
 When `HIGH_RISK`, the blocked-output explanation must use this exact format:
 
-`Tu máquina solo tiene [X]GB de RAM disponibles/libres. Intentar correr [Y] VUs localmente colapsará el generador. Te recomiendo limitar la prueba local a [Z] VUs o exportar este diseño para k6-operator (Configuración distribuida).`
+`Your machine only has [X]GB of available/free RAM. Attempting to run [Y] VUs locally will collapse the load generator. Limit the local test to [Z] VUs or export this design to k6-operator (distributed execution).`
 
 Canonical alert format:
 

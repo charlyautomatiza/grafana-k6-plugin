@@ -106,7 +106,7 @@ export const options = {
 // Consider distributed load (multiple generators)
 ```
 
-For any projection above `500` VUs, validation should require evidence of pre-generation host audit (`node scripts/audit-host.js`, fallback `python3 scripts/audit-host.py`).
+For any projection above `500` VUs, validation should require evidence of pre-generation host audit (`node skills/k6-validate/scripts/audit-host.js`, fallback `python3 skills/k6-validate/scripts/audit-host.py`).
 
 ### Rule 5b: Runtime coordinated omission risk
 
