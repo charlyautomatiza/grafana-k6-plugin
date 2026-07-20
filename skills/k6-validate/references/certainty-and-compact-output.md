@@ -1,0 +1,15 @@
+# Certainty and Compact Output
+
+Use this guide for deterministic and cost-efficient validation reports.
+
+## Certainty Rules
+
+1. Every finding must be backed by direct evidence.
+2. Unknown or unverified context must be labeled `unknown`.
+3. Do not convert assumptions into summary facts.
+
+## Compact Rules
+
+1. Prioritize ERROR and WARNING findings.
+2. Keep findings table one-line per row where possible.
+3. Move long explanations to `Suggested Fixes` only when required.

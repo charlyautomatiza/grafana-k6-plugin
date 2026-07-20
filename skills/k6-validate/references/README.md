@@ -9,6 +9,7 @@ Detailed validation criteria, severity models, and remediation playbooks for k6 
 - **[load-profile-validation-rules.md](load-profile-validation-rules.md)** — VU/duration/stages validation patterns
 - **[goja-k6-compatibility-matrix.md](goja-k6-compatibility-matrix.md)** — JavaScript runtime compatibility, allowed/prohibited modules
 - **[remediation-playbooks.md](remediation-playbooks.md)** — Copy-paste-ready before/after templates for common fixes
+- **[certainty-and-compact-output.md](certainty-and-compact-output.md)** — Verified evidence reporting and compact output rules
 
 ## Core Topics
 
@@ -17,6 +18,18 @@ Detailed validation criteria, severity models, and remediation playbooks for k6 
 - Load profile validation patterns (missing `vus`/`duration`, malformed stages)
 - Protocol-specific anti-patterns (HTTP, gRPC, browser)
 - Remediation guidance with corrected examples
+- Cloud version-family mismatch detection (v1.x vs v2.x behavior)
+- Cloud distribution validation (`options.cloud.distribution` totals and schema)
+- Cloud auth/routing safety checks (`K6_CLOUD_TOKEN`, `K6_CLOUD_STACK_ID`, `K6_CLOUD_PROJECT_ID`)
+- certainty-only summary rules and compact report constraints
+
+## Cloud Compatibility Vocabulary (Canonical)
+
+Use this exact runtime family taxonomy across plan, builder, and validate:
+
+- `V0_53_TO_V1_5`
+- `V1_6_PLUS_V1_X`
+- `V2_0_PLUS`
 
 ## Implementation Rules
 

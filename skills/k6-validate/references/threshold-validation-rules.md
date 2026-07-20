@@ -67,6 +67,30 @@ Message: "Stress test threshold may be too strict; consider p95<1000ms, error<5%
 If "checks" in thresholds and "http_req_failed" not in thresholds:
   Severity: WARNING
   Message: "Checks defined but no error rate threshold; consider adding error rate check"
+
+### Check 5: Cloud Distribution Schema and Math
+```python
+# When options.cloud.distribution is declared
+If any entry is missing loadZone or percent:
+  Severity: ERROR
+  Message: "Cloud distribution entries must include loadZone and percent"
+
+If any percent is not an integer:
+  Severity: ERROR
+  Message: "Cloud distribution percent values must be integers"
+
+If sum(percent_values) != 100:
+  Severity: ERROR
+  Message: "Cloud distribution percent total must equal 100"
+```
+
+### Check 6: Cloud Option Allowlist for Version Family
+```python
+# Validate options.cloud keys against runtime family
+If runtime_family in [V0_53_TO_V1_5, V1_6_PLUS_V1_X] and v2_only_cloud_option_detected:
+  Severity: ERROR
+  Message: "Cloud option is not allowed for this runtime family"
+```
 ```
 
 ## Example Validations

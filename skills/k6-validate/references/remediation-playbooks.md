@@ -230,3 +230,76 @@ Notes:
 - Agent-time host audit is valid, but runtime stress may still bias latency interpretation.
 - Re-run with explicit timeout checks and compare sustained-rate histograms.
 ```
+
+## Playbook 10: v2 Cloud Option on v1 Runtime
+
+**Problem**
+- Script uses v2 cloud behavior while runtime family is below v2.0.0.
+
+**Before**
+```javascript
+export const options = {
+  cloud: {
+    projectID: 42,
+    drop_metrics: ['http_req_connecting'],
+  },
+};
+```
+
+**After**
+```javascript
+// v1-safe cloud options (example)
+export const options = {
+  cloud: {
+    stackID: Number(__ENV.K6_CLOUD_STACK_ID),
+  },
+};
+```
+
+## Playbook 11: Invalid Cloud Distribution Percent Total
+
+**Problem**
+- `options.cloud.distribution` total percent is not exactly 100.
+
+**Before**
+```javascript
+export const options = {
+  cloud: {
+    distribution: {
+      east: { loadZone: 'amazon:us:ashburn', percent: 60 },
+      west: { loadZone: 'amazon:us:portland', percent: 30 },
+    },
+  },
+};
+```
+
+**After**
+```javascript
+export const options = {
+  cloud: {
+    distribution: {
+      east: { loadZone: 'amazon:us:ashburn', percent: 60 },
+      west: { loadZone: 'amazon:us:portland', percent: 40 },
+    },
+  },
+};
+```
+
+## Playbook 12: Hard-Coded Cloud Token
+
+**Problem**
+- `K6_CLOUD_TOKEN` value is embedded in code.
+
+**Before**
+```javascript
+const K6_CLOUD_TOKEN = 'tok_live_abc123';
+```
+
+**After**
+```javascript
+const K6_CLOUD_TOKEN = __ENV.K6_CLOUD_TOKEN;
+
+if (!K6_CLOUD_TOKEN) {
+  throw new Error('K6_CLOUD_TOKEN environment variable is required');
+}
+```

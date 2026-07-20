@@ -28,6 +28,10 @@
 | Inconsistent across environments (single declared SLA) | ERROR | Violates cross-environment SLA coherence and breaks comparability | Align thresholds to one SLA across all envs |
 | p95 > p99 | ERROR | Invalid percentile relationship (p95 must be ≤ p99) | Swap values or fix percentile order |
 | Error threshold > 5% | WARNING | Too lenient for most SLAs | Tighten error rate threshold |
+| Cloud distribution percent total != 100 | ERROR | Invalid cloud zonal allocation | Fix percent values so total is exactly 100 |
+| Cloud distribution entry missing loadZone/percent | ERROR | Invalid cloud distribution schema | Provide both keys for every zone entry |
+| v2 cloud option used on runtime below v2.0.0 | ERROR | Version-family incompatibility | Remove v2-only option or target v2 runtime |
+| Cloud mode declared without auth path | ERROR | Cloud execution is blocked without login or token-based auth | Define `k6 cloud login` guidance or `K6_CLOUD_TOKEN` |
 
 ### Load Profile
 
@@ -72,6 +76,8 @@ Timeout coherence note:
 | Anti-Pattern | Severity | Why | Fix |
 |---|---|---|---|
 | Hardcoded credentials in script | ERROR | Security risk, fails in CI/CD | Use `__ENV` variables |
+| Hard-coded `K6_CLOUD_TOKEN` literal | ERROR | Secret exposure and unsafe cloud auth | Use environment variable injection |
+| Undocumented cloud option/flag usage | ERROR | Behavior is unsupported and non-deterministic | Restrict to verified cloud allowlist |
 | Random think times with no control | WARNING | Unpredictable test duration | Use fixed `sleep()` or scenario-driven think times |
 | Shared data without `SharedArray` | WARNING | Higher memory usage and per-VU data reprocessing due to lack of efficient shared init data | Wrap data in `SharedArray` |
 | No tags on requests | INFO | Harder to analyze results | Add `tags: { name: 'request-name' }` |
