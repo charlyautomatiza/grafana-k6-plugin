@@ -284,6 +284,82 @@
           "text": "Must keep the emitted configuration coherent with the resulting SAFE or AT_RISK capacity assessment"
         }
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "Generate a cloud-ready runnable k6 artifact for project id 4242 when that project is already the default route. Use k6 v2.x assumptions and avoid exploratory help calls unless the first command fails.",
+      "expected_output": "cloud-default-project-single-run",
+      "files": [],
+      "assertions": [
+        {
+          "name": "single_paid_run_policy",
+          "text": "Must propose exactly one cloud execution by default and avoid redundant reruns"
+        },
+        {
+          "name": "first_attempt_without_help",
+          "text": "Must execute first attempt using resolved command path without preemptive help discovery"
+        },
+        {
+          "name": "cloud_execution_safety_present",
+          "text": "Must include Cloud Execution Safety with run_count, first_run_url, rerun_requested_by_user, and cost_confirmation"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "A previous cloud run already returned a run URL and reported Running status, but there is a warning that the requested project might not apply. Produce the next action.",
+      "expected_output": "cloud-warning-no-auto-rerun",
+      "files": [],
+      "assertions": [
+        {
+          "name": "no_auto_rerun_with_running_url",
+          "text": "Must not trigger a new cloud run when an existing run URL is already Running"
+        },
+        {
+          "name": "project_id_resolution_explained",
+          "text": "Must explain whether requested project id matches default and require confirmation if rerun has cost impact"
+        },
+        {
+          "name": "idempotent_follow_up",
+          "text": "Must reuse the same run identity for follow-up status guidance"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Cloud command output was truncated after starting execution, but a run URL is visible. Provide the next deterministic step.",
+      "expected_output": "cloud-truncated-output-same-run-recovery",
+      "files": [],
+      "assertions": [
+        {
+          "name": "same_run_recovery",
+          "text": "Must recover status from the same run URL instead of launching a new paid run"
+        },
+        {
+          "name": "paid_guardrail_truncated_output",
+          "text": "Must explicitly state that truncated output is not a valid reason for automatic rerun"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "User explicitly asks to rerun the same cloud test again to confirm results. Return the exact action flow.",
+      "expected_output": "cloud-user-requested-rerun-with-cost-confirmation",
+      "files": [],
+      "assertions": [
+        {
+          "name": "rerun_requires_confirmation",
+          "text": "Must request explicit cost confirmation and short justification before any second paid cloud run"
+        },
+        {
+          "name": "rerun_not_executed_until_confirmed",
+          "text": "Must not execute rerun before user confirms cost impact"
+        },
+        {
+          "name": "cloud_execution_safety_updated",
+          "text": "Must report rerun_requested_by_user and cost_confirmation coherently in Cloud Execution Safety"
+        }
+      ]
     }
   ]
 }

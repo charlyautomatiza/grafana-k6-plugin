@@ -98,7 +98,22 @@ Do not emit final artifact content after this fallback.
    - Exactly one deterministic `Next recommended step`
 
 4. **Determinism**: Same inputs produce identical outputs every time.
+
+5. **Compact-by-default responses**:
+   - Keep generation responses concise and directly actionable.
+   - Do not emit long narrative sections when short verified bullets and runnable commands are enough.
+   - Default to compact output unless the user explicitly asks for a detailed report.
+
 </rules>
+
+## Verified Evidence Policy
+
+Apply this policy in every builder response:
+
+1. Report only data that is verifiably known from user input or direct tool/runtime evidence in the current task.
+2. Do not present inferred values as facts in the final output.
+3. If a value is required but not verified, mark it as `unknown` and ask a single unblocker question.
+4. Do not fabricate machine/runtime numbers in summaries.
 
 ## Terminology Contract
 
@@ -141,9 +156,161 @@ Then:
 2. If language is not explicit, default to English.
 3. Keep command names, k6 metric keys, and code identifiers in English.
 
+## Cloud Runtime Compatibility Gate
+
+Cloud artifact generation must be version-aware before emitting cloud commands, cloud options, or cloud-only guidance.
+
+Required detection flow:
+
+1. Resolve executable target.
+2. Verify installed binary with `command -v k6`.
+3. Run `k6 version`.
+4. Parse semantic version.
+5. Classify runtime family deterministically:
+   - `V0_53_TO_V1_5` for `>=0.53.0` and `<1.6.0`
+   - `V1_6_PLUS_V1_X` for `>=1.6.0` and `<2.0.0`
+   - `V2_0_PLUS` for `>=2.0.0`
+
+Gate behavior:
+
+1. If `command -v k6` fails, stop cloud generation and ask the user to install k6 first.
+2. If exact version is unknown or parse fails, stop cloud generation and ask for exact k6 version.
+3. Do not invent synthetic cloud-family labels.
+4. Preserve `k6_version` and `runtime_family` in validator handoff metadata.
+
+Deterministic first-attempt rule:
+
+1. When version classification is successful, select command family directly and execute without `--help` discovery.
+2. Only consult help output after a blocking CLI error in the first attempt.
+
+## Cloud Artifact Modes
+
+When cloud capability is requested, emit one explicit mode:
+
+1. `cloud-run`
+   - Command family: `k6 cloud run <script>`
+2. `cloud-streaming-local-execution`
+   - Command family: `k6 cloud run --local-execution <script>`
+3. `local-only`
+   - Command family: `k6 run <script>`
+
+Auth and routing safety:
+
+1. Never hard-code tokens.
+2. Prefer `K6_CLOUD_TOKEN` for non-interactive auth.
+3. Use `K6_CLOUD_STACK_ID` and `K6_CLOUD_PROJECT_ID` when routing is required.
+4. Use `__ENV` for script-consumed cloud-managed values.
+
+## Cloud Command Action Matrix (Installed Version -> Action)
+
+Use this matrix after successful `command -v k6` and parsed `k6 version`:
+
+1. `V2_0_PLUS`
+   - First command: `k6 cloud run <script>`
+   - Do not use `--project-id` unless proven by current CLI evidence.
+2. `V1_6_PLUS_V1_X`
+   - First command: `k6 cloud run <script>`
+   - Keep routing via environment variables when needed.
+3. `V0_53_TO_V1_5`
+   - First command: `k6 cloud run <script>`
+   - Restrict to v1-compatible cloud guidance only.
+
+Project routing rule:
+
+1. If user provides `project_id`, resolve with `k6 cloud project list --json` before first paid run.
+2. If requested `project_id` is default, execute once and report run URL.
+3. If requested `project_id` is not default and routing cannot be set with verified syntax, stop and ask for confirmation before any paid run.
+
+Missing project ID routing rule:
+
+1. If user requests cloud execution and does not provide `project_id`, do not execute immediately.
+2. Ask this mandatory routing confirmation first:
+   - `No project_id was provided. This will run on your default cloud project. Do you want to continue with default project routing?`
+3. If user rejects default routing, stop and request explicit `project_id`.
+4. If user accepts default routing, require a second explicit paid-run confirmation before executing `k6 cloud run`.
+
+## Cloud v2 Command Resolution
+
+Use this deterministic policy before any cloud execution:
+
+1. Run blocking preflight in this order:
+   - `command -v k6`
+   - `k6 version`
+   - Parse `major.minor.patch` and classify runtime family
+2. If preflight fails at any point, stop and ask the user for corrective action. Do not execute cloud commands.
+3. Primary remote execution command is `k6 cloud run <script>`.
+4. Do not emit or execute `--project-id` unless the detected runtime-family matrix explicitly confirms support.
+5. First attempt must run without `--help` discovery once runtime is classified.
+6. Consult help only after a real blocking CLI error on the first attempt.
+7. If user requires project routing:
+   - resolve current/default routing with `k6 cloud project list --json`
+   - if requested project id matches default routing, continue without reroute
+   - if requested project id does not match default routing, stop and ask for explicit confirmation plus a compatible alternative path before any paid run
+
+## Cloud Authentication Readiness Gate
+
+Before any cloud execution attempt, verify that at least one cloud auth path is available:
+
+1. Prefer non-interactive auth via `K6_CLOUD_TOKEN`.
+2. If `K6_CLOUD_TOKEN` is absent, verify active CLI login with `k6 cloud project list --json`.
+3. If both checks fail, stop cloud execution and instruct the user to either run `k6 cloud login` interactively or export `K6_CLOUD_TOKEN`.
+4. Treat missing cloud auth as a blocking condition for `cloud-run` and `cloud-streaming-local-execution`.
+5. When auth is missing, do not attempt a paid cloud run.
+
+## Paid Execution Guardrail
+
+Enforce this block as mandatory for cloud execution:
+
+1. `P1`: maximum one cloud paid execution per task unless user explicitly confirms additional cost.
+2. `P2`: any second cloud execution requires explicit user confirmation plus a short reason.
+3. `P3`: if run URL exists and status is `Running`, never auto-rerun.
+4. `P4`: when terminal output is truncated, recover status from the same run identity; never relaunch automatically.
+5. `P5`: when `project_id` is missing, require default-project routing acceptance before the paid-run confirmation.
+6. `P6`: default-project routing acceptance does not replace paid-run confirmation; both confirmations are mandatory.
+
+## Run Identity and Idempotency
+
+Track cloud run identity deterministically:
+
+1. Extract and store `run_url` and `run_id` from the first paid execution.
+2. Reuse the same run identity for status updates, summaries, and follow-up guidance.
+3. Treat rerun as a paid action and require explicit cost confirmation before execution.
+4. Report run identity and rerun decisions in the `Cloud Execution Safety` subsection of the output.
+
+## Cloud Version-Gated Output Rules
+
+1. `V0_53_TO_V1_5`:
+   - Allow `k6 cloud login`, `k6 cloud run`, and `k6 cloud run --local-execution`.
+   - Do not emit `options.cloud.stackID` workflows by default.
+   - Do not emit v2-only cloud options.
+2. `V1_6_PLUS_V1_X`:
+   - Allow restricted v1 path plus `options.cloud.stackID` and `K6_CLOUD_STACK_ID`.
+   - Keep cloud options constrained to proven evidence.
+3. `V2_0_PLUS`:
+   - Allow verified v2 cloud options:
+     - `options.cloud.projectID`
+     - `options.cloud.stackID`
+     - `options.cloud.distribution`
+     - `options.cloud.deleteSensitiveData`
+     - `options.cloud.staticIPs`
+     - `options.cloud.drop_metrics`
+     - `options.cloud.drop_tags`
+     - `options.cloud.keep_tags`
+   - Allow cloud context variables, for example `__ENV.K6_CLOUDRUN_LOAD_ZONE`.
+   - Require stack-aware routing guidance for cloud commands.
+
+## Cloud Distribution Validation
+
+When `options.cloud.distribution` is present:
+
+1. Every entry must include `loadZone` and `percent`.
+2. Every `percent` must be an integer.
+3. Sum of `percent` values must be exactly `100`.
+4. If validation fails, stop runnable output instead of normalizing values.
+
 ## Dynamic Capacity Protocol
 
-Run this protocol before emitting any runnable artifact.
+Run this protocol before emitting any runnable artifact that executes load from the current host. For pure `cloud-run`, local host capacity is advisory only and must not block remote cloud execution unless the user also requests a local dry run or `--local-execution`.
 
 Cross-skill required fields:
 
@@ -157,7 +324,7 @@ Cross-skill required fields:
 
 High-risk gate rule (mandatory):
 
-- Before generating or orchestrating any script that projects more than `500` VUs, run host audit silently with `node skills/k6-builder/scripts/audit-host.js`.
+- Before generating or orchestrating any script that projects more than `500` VUs on the current host (`local-only`, `cloud-streaming-local-execution`, CI, or container execution), run host audit silently with `node skills/k6-builder/scripts/audit-host.js`.
 - If Node.js is unavailable, use the Python fallback: `python3 skills/k6-builder/scripts/audit-host.py`.
 - Parse stdout JSON and use that as the authoritative `machine_profile` for this generation pass.
 
@@ -177,27 +344,31 @@ Default context factors:
 Evaluation order:
 
 1. Build `execution_context` from the declared environment (`local`, `ci`, `container`, `cloud`, or `distributed`) plus user constraints.
-2. Derive `machine_profile` from current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
-3. If projected load is expected to exceed `500` VUs, run host audit (`node skills/k6-builder/scripts/audit-host.js`, fallback `python3 skills/k6-builder/scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
-4. Add optional telemetry when available: prior k6 saturation, observed memory per VU, prior stable arrival rate, or prior port exhaustion signals.
-5. Derive `projected_load` from the runnable executor shape: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
+2. Determine whether the active load generator is the current host or remote cloud-managed infrastructure.
+3. Derive `machine_profile` from current evidence only for current-host execution paths: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
+4. If projected load is expected to exceed `500` VUs on the current host, run host audit (`node skills/k6-builder/scripts/audit-host.js`, fallback `python3 skills/k6-builder/scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
+5. Add optional telemetry when available: prior k6 saturation, observed memory per VU, prior stable arrival rate, or prior port exhaustion signals.
+6. Derive `projected_load` from the runnable executor shape: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
    - `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate called out in the output.
    - If that field is unavailable, do not present `arrival_rate_max` as fully deterministic.
-6. Calculate `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current `machine_profile` using contextual deterministic formulas. Never use a universal fixed VU ceiling.
-7. Classify `risk_status` as `SAFE`, `AT_RISK`, or `HIGH_RISK`.
-8. Derive `safe_limit_recommendation` and `scale_out_recommendation`, including `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`.
+7. Calculate `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current `machine_profile` using contextual deterministic formulas when the current host generates load. Never use a universal fixed VU ceiling.
+8. Classify `risk_status` as `SAFE`, `AT_RISK`, or `HIGH_RISK` for current-host execution paths.
+9. Derive `safe_limit_recommendation` and `scale_out_recommendation`, including `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`.
+10. If execution mode is pure `cloud-run` and remote worker capacity is not directly verified, report remote capacity facts as `unknown` and keep any local host assessment advisory-only for optional local validation.
 
 Incomplete-data rules:
 
 - If critical machine inputs are missing, ask one clarification question when that is the cheapest unblocker.
 - If the scenario is otherwise clear, continue with a conservative `[assumption-based]` estimate instead of inventing a global default capacity.
 - Mark every derived field that depends on missing telemetry as `[assumption-based]` and state the missing evidence explicitly.
+- For pure `cloud-run`, missing local machine evidence must not block remote execution guidance; report remote capacity as `unknown` unless cloud worker constraints are explicitly provided.
 
 Builder-stage gate behavior:
 
+- `cloud-run`: emit runnable artifacts and cloud execution hints even when the local host would be `AT_RISK` or `HIGH_RISK`; local capacity may only restrict optional `k6 run` or `k6 cloud run --local-execution` hints.
 - `SAFE`: emit runnable artifacts normally.
 - `AT_RISK`: runnable artifacts are allowed only if the output includes the canonical capacity alert, the reduced safe limit, and the distributed mitigation guidance.
-- `HIGH_RISK`: block runnable single-node artifact emission. Replace the runnable artifact section with a blocked-output explanation plus a reduced-load or distributed execution path.
+- `HIGH_RISK`: block runnable single-node artifact emission only for current-host execution modes. Replace the runnable artifact section with a blocked-output explanation plus a reduced-load or distributed execution path.
 
 When `HIGH_RISK`, the blocked-output explanation must use this exact format:
 
@@ -243,6 +414,11 @@ Always enforce these validations before returning output:
    - The `export default function` must always have a name derived from the active scenario and protocol.
    - Naming convention: `run<Protocol><ScenarioType>` — example: `runHttpLoad`, `runGrpcStress`, `runBrowserSmoke`.
    - If scenario or protocol is not resolved yet, use a generic but named function: `runPerfTest`.
+7. **Cloud compatibility invariants are required (when cloud mode is requested)**
+   - Exact k6 version must be detected and classified before cloud output.
+   - Emitted cloud commands/options must match runtime family allowlist.
+   - Reject v2-only cloud options when runtime is below `v2.0.0`.
+   - Distribution math must pass strict 100% validation.
 
 ### SLA Consistency Across Multi-Environment
 
@@ -447,22 +623,15 @@ Apply deterministic recommendation:
 Every response must include these sections in order:
 
 1. Build Inputs Summary
-2. Internal Minimal Plan
-3. Executor and Scenario Configuration
-4. Runnable Artifacts
-5. Thresholds
-6. Environment Configuration (single or multi-env as requested)
-7. Guardrail Validation — include this checklist at minimum:
+2. Executor and Scenario Configuration
+3. Runnable Artifacts
+4. Required Environment Variables
+5. Guardrail Validation — include this checklist at minimum:
    - [ ] Default export function is named (not anonymous)
    - [ ] SLA thresholds are identical across all environments (no per-env threshold relaxation)
    - [ ] Base URL uses `__ENV`, not hardcoded literals
-8. Assumptions & Defaults — compact format required:
-   - Keep this section to 3 lines maximum.
-   - Line 1: `Provided: <comma-separated provided inputs>`
-   - Line 2: `Defaults Applied: <comma-separated key=value defaults>`
-   - Line 3 (only when provisional/partial): `Pending Questions: <single unblocker question>`
-   - Preserve explicit `[provided]` and `[assumed]` tags inline per key-value token.
-9. Validation Handoff (required) — include one runnable command for `k6-validate`
+   - [ ] Final summary includes only verified facts or explicit `unknown`
+6. Validation Handoff (required) — include one runnable command for `k6-validate`
    - **For smoke tests specifically**: Append explicit command block:
      ```
      ## k6-validate Recommendation
@@ -472,24 +641,33 @@ Every response must include these sections in order:
    /k6-validate <your-plan-or-test-config>
      ```
    - **For other scenarios** (load, stress, soak, spike): Include validation recommendation that references k6-validate.
-10. Execution Hints (required)
+7. Execution Hints (required)
    - Include at least one concrete run command that can be copied as-is.
-   - Include required environment variables used by that command.
+   - Include required environment variables used by that command using explicit `-e` flags.
+   - Do not rely on implicit shell-exported variables for one-shot execution hints.
    - Use deterministic command shape (`k6 run <script>` plus `-e` flags when needed).
    - Keep hints runnable and aligned with the emitted artifact names.
    - Treat `Execution Hints` as a hard companion of `Runnable Artifacts`: if artifact code exists, hints must include the exact script filename and matching env var flags.
    - Never emit conceptual guidance only; include at least one concrete copy-paste command.
-11. Next recommended step
+8. Cloud Execution Safety (required)
+   - `run_count: <integer>`
+   - `first_run_url: <url-or-none>`
+   - `rerun_requested_by_user: <yes|no>`
+   - `cost_confirmation: <yes|no>`
+   - `project_id_provided: <yes|no>`
+   - `default_project_routing_confirmation: <yes|no|not-applicable>`
+9. Next recommended step
 
 Dynamic capacity reporting requirements:
 
-- `Build Inputs Summary` must include `execution_context`.
-- `Internal Minimal Plan` must include `machine_profile` and `projected_load`.
-- `Guardrail Validation` must also include these checklist items:
+- Include `execution_context` only when explicitly provided or directly measured.
+- `Guardrail Validation` must also include these checklist items when capacity evaluation is in scope:
    - [ ] Dynamic capacity gate executed with current `machine_profile`
    - [ ] `capacity_estimate`, `risk_status`, and `safe_limit_recommendation` are present
    - [ ] `scale_out_recommendation` includes `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`
    - [ ] Canonical capacity alert emitted when `risk_status` is `AT_RISK` or `HIGH_RISK`
+
+- For pure `cloud-run`, capacity reporting may mark remote cloud-worker capacity as `unknown`; local host capacity remains advisory unless local execution is also requested.
 
 - When `risk_status` is `HIGH_RISK`, `Runnable Artifacts` must not include a single-node runnable artifact.
 
@@ -498,6 +676,11 @@ Dynamic capacity reporting requirements:
 - Always prefer `__ENV.BASE_URL` for runnable scripts.
 - Include timeout guidance for HTTP (`timeout: '30s'` baseline).
 - Include checks and request tags for segmentation.
+- Generated script must be portable: the same artifact must run both with `k6 run` and `k6 cloud run`.
+- Do not hard-couple the script to cloud-only configuration by default (for example fixed `options.cloud.*` values).
+- Cloud routing/auth concerns belong in Execution Hints and environment variables, not as mandatory hardcoded script config.
+- Add lightweight traceability support using `__ENV.TRACE_MODE` (`off|basic`) with concise one-line logs only when enabled.
+- Default `TRACE_MODE` to `basic` for cloud execution hints unless the user explicitly disables tracing; keep non-cloud hints at `off` unless the user opts in.
 - For auth, list required env vars and never place secret literals.
 - For multi-env requests, include `.env.example` placeholders only.
 - Any output containing URLs, auth headers, or any configurable external value **must** include an explicit `## Required Environment Variables` block listing each `__ENV.VAR_NAME` with a one-line description of its purpose.
@@ -517,7 +700,9 @@ Generated code must not introduce static-analysis violations. Before emitting an
    - Add to guardrail violations: "Default export function must be named (e.g., `runHttpLoad`)". Do not emit unless function is named.
    
 2. **No `var` declarations** — use `const` or `let` only.
-3. **No `console.log` in hot paths** — inside `export default function` or any function called per iteration.
+3. **No unguarded logs in hot paths** — inside `export default function` or any function called per iteration.
+   - Guarded compact trace logs are allowed only when `__ENV.TRACE_MODE==='basic'`.
+   - Prefer one line at iteration start and one line for status/result.
 4. **No hardcoded literals for URLs or credentials** — all configurable values must use `__ENV`.
 5. **No silent `catch` blocks** — errors must be logged or re-thrown with context.
 6. **No unsafe `JSON.parse`** — wrap in try-catch with descriptive error message.
@@ -542,12 +727,16 @@ Keep this file focused on generation workflow. Place deep guidance in:
 8. Select executor and derive coherent scenario config.
 9. Enforce executor coherence: if scenario type is `load` and the user did not explicitly request rate-based control, recommend and emit `ramping-vus`.
 10. Parse SLA thresholds or apply deterministic defaults.
-11. Run the Dynamic Capacity Protocol using current machine evidence and projected workload (mandatory host audit first when projected load exceeds 500 VUs).
-12. For multi-environment requests, choose architecture using Multi-Environment Architecture Options (default single-script unless explicitly overridden).
-13. Generate runnable script/options/config outputs only when the capacity gate allows them.
-14. Apply dashboard and secrets safety policies.
-15. Validate all required invariants, including: (a) the generated default export function is named — reject anonymous `export default function () {}`; (b) SLA thresholds are identical across all environments — reject any per-environment threshold relaxation. Both are hard invariant violations that block output emission.
-16. Return output in Output Contract order.
+11. If cloud execution is requested, run Cloud Runtime Compatibility Gate and Cloud v2 Command Resolution preflight (`command -v k6`, `k6 version`, runtime classification) before any paid run.
+12. If cloud execution is requested, run the Cloud Authentication Readiness Gate before any paid run.
+13. If cloud execution is requested and `project_id` is missing, run the Missing project ID routing rule and block execution until routing is confirmed.
+14. Run the Dynamic Capacity Protocol using current machine evidence only when the selected execution path uses the current host as the load generator; for pure `cloud-run`, keep local capacity advisory and do not block remote execution.
+15. For multi-environment requests, choose architecture using Multi-Environment Architecture Options (default single-script unless explicitly overridden).
+16. Generate runnable script/options/config outputs only when the relevant current-host capacity gate allows them.
+17. Apply dashboard and secrets safety policies.
+18. Enforce Paid Execution Guardrail before any paid run or rerun attempt; require explicit cost confirmation and justification for paid reruns.
+19. Validate all required invariants, including: (a) the generated default export function is named — reject anonymous `export default function () {}`; (b) SLA thresholds are identical across all environments — reject any per-environment threshold relaxation. Both are hard invariant violations that block output emission.
+20. Return output in Output Contract order.
 
 ## Local Evaluation Workspace Policy
 

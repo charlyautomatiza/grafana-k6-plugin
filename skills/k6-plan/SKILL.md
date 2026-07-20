@@ -62,9 +62,9 @@ Do not emit final plan content after this fallback.
    - If required inputs are still unresolved after Round 2, emit the interoperability fallback and end the turn.
 
    **Provisional plan policy:**
-   - If `target` or `sla` is missing but the scenario type is clear (e.g., stress test with explicit VU target), generate a provisional plan with `[assumption-based]` annotations for all missing values.
-   - A provisional plan must use profile defaults for SLA thresholds, label each assumed value explicitly, and append a `pending_questions` block listing what was assumed and why.
-   - A provisional plan is always preferable to a hard stop when the core test shape is clear.
+   - Default behavior is strict certainty: do not generate provisional assumptions in final plan output.
+   - If critical data is missing, return `unknown` for unresolved fields and ask one unblocker question.
+   - Only generate provisional plans when the user explicitly asks for assumption-based output.
    - If scenario type is ambiguous, do not generate a provisional plan; ask clarification using the Clarification Output Contract.
 
    Clarification-mode hard stop:
@@ -93,7 +93,19 @@ Do not emit final plan content after this fallback.
    - Exactly one deterministic `Next recommended step`
 
 4. **Determinism**: Same inputs produce identical outputs every time.
+
+5. **Compact-by-default responses**:
+   - Keep plan output concise and practical.
+   - Avoid long explanatory prose unless user requests detail.
+   - Prefer short verified bullets and direct next action.
 </rules>
+
+## Verified Evidence Policy
+
+1. Report only values backed by user-provided inputs or direct runtime/tool evidence.
+2. Do not present inferred values as final facts.
+3. If unresolved, mark as `unknown` and ask one unblocker question.
+4. Keep assumptions out of final summaries unless user explicitly requests assumption-based mode.
 
 ## Terminology Contract
 
@@ -108,6 +120,66 @@ Do not emit final plan content after this fallback.
 2. If language is not explicit, default to English.
 3. Keep command names, k6 metric keys, and code identifiers in English.
 
+## Cloud Runtime Compatibility Gate
+
+Cloud planning must be version-aware before emitting cloud commands, cloud options, or cloud validation guidance.
+
+Required detection flow:
+
+1. Resolve executable target.
+2. Run `k6 version`.
+3. Parse semantic version.
+4. Classify runtime family deterministically:
+   - `V0_53_TO_V1_5` for `>=0.53.0` and `<1.6.0`
+   - `V1_6_PLUS_V1_X` for `>=1.6.0` and `<2.0.0`
+   - `V2_0_PLUS` for `>=2.0.0`
+
+Gate behavior:
+
+1. If exact version is unknown or parse fails, stop cloud planning and ask for exact k6 version.
+2. Do not invent synthetic cloud-family labels.
+3. Preserve `k6_version` and `runtime_family` in builder handoff metadata.
+
+## Cloud Planning Inputs
+
+When cloud behavior is requested, ask these inputs in the same active question flow:
+
+1. Execution mode: `cloud-run`, `cloud-streaming-local-execution`, or `local-only`.
+2. Routing needs: stack routing, project routing, both, or none.
+3. Whether zonal distribution is required.
+4. If distribution is required, collect full `{ loadZone, percent }` entries.
+
+## Cloud Authentication Readiness
+
+When cloud execution or cloud-ready handoff is requested, plan for an explicit auth path:
+
+1. Prefer `K6_CLOUD_TOKEN` for non-interactive execution.
+2. If token-based auth is not available, require an interactive login path via `k6 cloud login` before execution.
+3. Treat missing auth readiness as a blocker for cloud execution handoff, but not for non-executable planning discussion.
+4. Keep auth and routing guidance in environment variables or explicit login steps; never assume a live cloud session exists.
+
+## Cloud Version-Gated Behavior
+
+1. `V0_53_TO_V1_5`:
+   - Allow only `k6 cloud login`, `k6 cloud run`, and `k6 cloud run --local-execution`.
+   - Do not emit stack/project workflow assumptions unless user explicitly targets >= v1.6.0.
+   - Do not emit v2-only cloud options.
+2. `V1_6_PLUS_V1_X`:
+   - Allow the restricted v1 path above plus stack routing via `options.cloud.stackID` and `K6_CLOUD_STACK_ID`.
+   - Keep cloud options constrained to proven v1 evidence.
+3. `V2_0_PLUS`:
+   - Allow verified v2 cloud options and cloud context vars.
+   - Require stack routing for cloud command guidance.
+
+## Cloud Distribution Validation
+
+When `options.cloud.distribution` is present:
+
+1. Every entry must include `loadZone` and `percent`.
+2. Every `percent` must be an integer.
+3. Sum of all `percent` values must be exactly `100`.
+4. If any rule fails, stop runnable handoff and emit clarification/validation failure. Do not normalize automatically.
+
 ## Dashboard Policy
 
 Apply deterministic recommendation:
@@ -119,7 +191,7 @@ Apply deterministic recommendation:
 
 ## Dynamic Capacity Protocol
 
-Run this protocol before finalizing any plan that could lead to executable k6 output or validation handoff.
+Run this protocol before finalizing any plan that could lead to executable current-host k6 output or validation handoff. For pure `cloud-run`, local host capacity is advisory only and must not block the remote cloud recommendation unless the user also asks for local execution.
 
 Cross-skill required fields:
 
@@ -133,7 +205,7 @@ Cross-skill required fields:
 
 High-risk gate rule (mandatory):
 
-- Before generating or orchestrating any script that projects more than `500` VUs, run host audit silently with `node skills/k6-plan/scripts/audit-host.js`.
+- Before generating or orchestrating any script that projects more than `500` VUs on the current host, run host audit silently with `node skills/k6-plan/scripts/audit-host.js`.
 - If Node.js is unavailable, use the Python fallback: `python3 skills/k6-plan/scripts/audit-host.py`.
 - Parse stdout JSON and use that as the primary `machine_profile` evidence for this request.
 
@@ -153,21 +225,24 @@ Default context factors:
 Evaluation order:
 
 1. Build `execution_context` from the declared environment (`local`, `ci`, `container`, `cloud`, or `distributed`) plus user constraints.
-2. Derive `machine_profile` from current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
-3. If projected load is expected to exceed `500` VUs, run host audit (`node skills/k6-plan/scripts/audit-host.js`, fallback `python3 skills/k6-plan/scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
-4. Add optional telemetry when available: prior k6 saturation, observed memory per VU, prior stable arrival rate, or prior port exhaustion signals.
-5. Derive `projected_load` from the requested or defaulted executor shape: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
+2. Determine whether the active load generator is the current host or remote cloud-managed infrastructure.
+3. Derive `machine_profile` from current evidence only for current-host execution paths: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
+4. If projected load is expected to exceed `500` VUs on the current host, run host audit (`node skills/k6-plan/scripts/audit-host.js`, fallback `python3 skills/k6-plan/scripts/audit-host.py`) and overwrite missing or stale machine evidence with audit output.
+5. Add optional telemetry when available: prior k6 saturation, observed memory per VU, prior stable arrival rate, or prior port exhaustion signals.
+6. Derive `projected_load` from the requested or defaulted executor shape: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
    - `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate called out in the plan.
    - If that field is unavailable, do not present `arrival_rate_max` as fully deterministic.
-6. Calculate `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current `machine_profile` using the contextual deterministic formulas. Never use a universal fixed VU ceiling.
-7. Classify `risk_status` as `SAFE`, `AT_RISK`, or `HIGH_RISK` against the current estimate.
-8. Derive `safe_limit_recommendation` and `scale_out_recommendation`, including `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`.
+7. Calculate `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` from the current `machine_profile` using the contextual deterministic formulas when the current host generates load. Never use a universal fixed VU ceiling.
+8. Classify `risk_status` as `SAFE`, `AT_RISK`, or `HIGH_RISK` against the current estimate for current-host execution.
+9. Derive `safe_limit_recommendation` and `scale_out_recommendation`, including `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes`.
+10. If execution mode is pure `cloud-run` and remote worker capacity is not verified, report remote capacity as `unknown` and keep local capacity advisory-only for optional local validation.
 
 Incomplete-data rules:
 
 - If critical machine inputs are missing, ask one clarification question when that is the cheapest unblocker.
 - If the scenario is otherwise clear, continue with a conservative `[assumption-based]` estimate instead of inventing a global default capacity.
 - Mark every derived field that depends on missing telemetry as `[assumption-based]` and state the missing evidence explicitly.
+- For pure `cloud-run`, missing local machine evidence must not block remote execution planning; report remote capacity as `unknown` unless cloud worker constraints are explicitly provided.
 
 Plan-stage behavior:
 
@@ -176,6 +251,7 @@ Plan-stage behavior:
 - Do not recommend runnable single-node execution above `safe_limit_recommendation`.
 - When projected load exceeds current capacity, recommend either a reduced safe limit or distributed execution.
 - If `risk_status` is `HIGH_RISK`, stop local runnable guidance and return only a reduced local limit or distributed recommendation.
+- For pure `cloud-run`, local host risk may inform optional dry-run advice but must not block the remote cloud recommendation.
 
 Canonical alert format:
 
@@ -318,6 +394,11 @@ Always enforce these validations before returning the plan:
        - step: applyCoupon → extracts: discountApplied → used_by: [pay, verify]
      ```
    - For each extraction: name the variable, its source (JSON field or response header), and every downstream step that consumes it. Generic mention of "correlation" without this level of detail is insufficient — it is a planning error for flows with 3+ chained data dependencies.
+8. **Cloud compatibility invariants are required (when cloud mode is requested)**
+   - Exact k6 version must be detected and classified before cloud guidance.
+   - Output must match runtime family cloud allowlist.
+   - Distribution math must pass strict 100% validation.
+   - Cloud auth and routing guidance must use environment variables (`K6_CLOUD_TOKEN`, `K6_CLOUD_STACK_ID`, `K6_CLOUD_PROJECT_ID`).
 
 ## Output Contract
 
@@ -328,7 +409,7 @@ Every response must include these sections in order:
 3. Load Profile (explicit or derived)
 4. Thresholds (SLA-derived or defaults)
 5. Protocol-Specific Notes
-6. Assumptions & Defaults
+6. Guardrail Validation
 7. Next recommended step
 
 Dynamic capacity reporting requirements:
@@ -338,13 +419,11 @@ Dynamic capacity reporting requirements:
 - `Protocol-Specific Notes` must include `capacity_estimate`, `risk_status`, `safe_limit_recommendation`, and `scale_out_recommendation`.
 - When `risk_status` is `AT_RISK` or `HIGH_RISK`, `Protocol-Specific Notes` must include the canonical capacity alert with current calculated values.
 
-Assumptions & Defaults format must be compact and aligned with `k6-builder`:
+Guardrail Validation checklist (minimum):
 
-- Keep this section to 3 lines maximum.
-- Line 1: `Provided: <comma-separated provided inputs>`
-- Line 2: `Defaults Applied: <comma-separated key=value defaults>`
-- Line 3 (only when provisional): `Pending Questions: <single unblocker question>`
-- Preserve explicit `[provided]` and `[assumed]` tags inline per key-value token.
+- [ ] Final summary includes only verified facts or explicit `unknown`
+- [ ] Missing critical data is surfaced with one unblocker question
+- [ ] No assumption-based values are presented as confirmed
 
 ## Scenario to Executor Mapping
 
@@ -443,14 +522,15 @@ When user invokes this skill:
 7. Add more questions in the same system if other critical ambiguities or missing requirements are detected.
 8. Select executor based on scenario type.
 9. Parse SLA thresholds or apply deterministic defaults.
-10. Run the Dynamic Capacity Protocol using current machine evidence and projected workload (mandatory host audit first when projected load exceeds 500 VUs).
-11. For journey-style plans, preserve the full requested sequence and add session/data-state handling strategy.
-12. Validate explicit or derived VUs and duration.
-13. Generate textual plan with recommendations.
-14. Validate output structure using the Output Contract section order.
-15. Add exactly one deterministic `Next recommended step` based on first unresolved dependency.
-16. If `output=script` or user explicitly requests runnable code, route to k6-builder with accumulated plan parameters (`target`, `scenario`, `sla`, `protocol`, `profile`, `method`, `auth`, `duration`, `vus`) plus the current capacity assessment fields.
-17. Return the plan and assumptions summary.
+10. Run the Dynamic Capacity Protocol using current machine evidence and projected workload only when the selected execution path uses the current host as the load generator.
+11. If cloud execution or cloud-ready handoff is requested, add explicit cloud auth readiness guidance (`K6_CLOUD_TOKEN` or `k6 cloud login`) before execution advice.
+12. For journey-style plans, preserve the full requested sequence and add session/data-state handling strategy.
+13. Validate explicit or derived VUs and duration.
+14. Generate textual plan with recommendations.
+15. Validate output structure using the Output Contract section order.
+16. Add exactly one deterministic `Next recommended step` based on first unresolved dependency.
+17. If `output=script` or user explicitly requests runnable code, route to k6-builder with accumulated plan parameters (`target`, `scenario`, `sla`, `protocol`, `profile`, `method`, `auth`, `duration`, `vus`) plus the current capacity assessment fields.
+18. Return the plan and assumptions summary.
 
 ## Local Evaluation Workspace Policy
 

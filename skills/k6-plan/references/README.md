@@ -8,6 +8,7 @@ Complete reference materials for comprehensive k6 performance test planning.
 - **[sla-defaults.md](sla-defaults.md)** — Default SLA thresholds and parsing rules
 - **[protocol-guide.md](protocol-guide.md)** — HTTP, gRPC, and browser protocol patterns and examples
 - **[data-integration.md](data-integration.md)** — CSV/JSON/environment variable data source patterns
+- **[certainty-and-compact-output.md](certainty-and-compact-output.md)** — Verified-facts-only and compact response guidance
 
 ## Core Topics
 
@@ -18,6 +19,23 @@ Complete reference materials for comprehensive k6 performance test planning.
 - Data source selection and integration strategies
 - HTTP method confirmation and auth discovery for executable plans
 - Deterministic next-step selection from unresolved dependencies
+- Cloud runtime-family gating for v1.x/v2.x compatibility
+- Cloud distribution validation (`options.cloud.distribution` percent sum must equal 100)
+- strict certainty reporting and compact handoff outputs
+
+## Cloud Compatibility Vocabulary (Canonical)
+
+Use this exact runtime family taxonomy across plan, builder, and validate:
+
+- `V0_53_TO_V1_5`
+- `V1_6_PLUS_V1_X`
+- `V2_0_PLUS`
+
+Verified cloud routing/auth env keys:
+
+- `K6_CLOUD_TOKEN`
+- `K6_CLOUD_STACK_ID`
+- `K6_CLOUD_PROJECT_ID`
 
 ## Terminology Contract
 

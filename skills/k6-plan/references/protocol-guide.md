@@ -1,5 +1,69 @@
 # k6 Protocol-Specific Patterns
 
+## Grafana Cloud Compatibility (v1.x/v2.x)
+
+### Runtime Families
+
+- `V0_53_TO_V1_5`: `>=0.53.0` and `<1.6.0`
+- `V1_6_PLUS_V1_X`: `>=1.6.0` and `<2.0.0`
+- `V2_0_PLUS`: `>=2.0.0`
+
+Always resolve exact version with `k6 version` before cloud guidance.
+
+### Cloud Commands (Verified)
+
+- `k6 cloud login`
+- `k6 cloud run <script>`
+- `k6 cloud run --local-execution <script>`
+- `k6 cloud upload <script>`
+
+### Version-Gated Planning Rules
+
+1. `V0_53_TO_V1_5`:
+  - Keep cloud guidance to login/run/local-execution.
+  - Do not assume stack/project routing by default.
+2. `V1_6_PLUS_V1_X`:
+  - Allow `options.cloud.stackID` and `K6_CLOUD_STACK_ID` workflows.
+3. `V2_0_PLUS`:
+  - Require stack-aware cloud routing.
+  - Allow verified v2 options under `options.cloud`.
+
+### Cloud Option Safety
+
+Only use verified keys:
+
+- `options.cloud.projectID`
+- `options.cloud.stackID`
+- `options.cloud.distribution`
+- `options.cloud.deleteSensitiveData`
+- `options.cloud.staticIPs`
+- `options.cloud.drop_metrics`
+- `options.cloud.drop_tags`
+- `options.cloud.keep_tags`
+
+Use environment variables for auth/routing:
+
+- `K6_CLOUD_TOKEN`
+- `K6_CLOUD_STACK_ID`
+- `K6_CLOUD_PROJECT_ID`
+
+### Cloud Login Readiness
+
+Before handing off to a runnable cloud path:
+
+1. Prefer `K6_CLOUD_TOKEN` for non-interactive auth.
+2. Otherwise require an interactive `k6 cloud login` step before execution.
+3. If auth readiness is unknown, keep the plan cloud-ready but mark execution as blocked until login or token setup is confirmed.
+
+### Distribution Math Gate
+
+When `options.cloud.distribution` is present:
+
+1. Each entry must include `loadZone` and `percent`.
+2. Each `percent` must be an integer.
+3. Percent total must equal `100`.
+4. If invalid, stop runnable handoff and request correction.
+
 ## HTTP
 
 ### Timeout Coherence Rule

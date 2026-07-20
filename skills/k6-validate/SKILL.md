@@ -42,11 +42,68 @@ next_question: <single, specific question that unblocks the next step>
 
 Do not emit final validation findings after this fallback.
 
+## Verified Evidence Policy
+
+1. Report only findings supported by direct script evidence, explicit user context, or direct runtime/tool evidence.
+2. Do not state inferred conditions as facts in `Validation Summary`.
+3. If a required fact cannot be verified, mark it `unknown` and include a single unblocker question in `Scope and Assumptions`.
+4. Keep language compact and action-oriented; avoid narrative repetition.
+
 ## Language Policy
 
 1. If user language is explicit, answer in that language.
 2. If language is not explicit, default to English.
 3. Keep command names, k6 metric keys, and code identifiers in English.
+
+## Cloud Compatibility Validation
+
+When a target artifact declares cloud execution, validator must enforce version-safe behavior.
+
+Required runtime classification for cloud checks:
+
+1. Parse or receive exact k6 version from context/handoff.
+2. Classify runtime family deterministically:
+   - `V0_53_TO_V1_5` for `>=0.53.0` and `<1.6.0`
+   - `V1_6_PLUS_V1_X` for `>=1.6.0` and `<2.0.0`
+   - `V2_0_PLUS` for `>=2.0.0`
+
+Validation rules:
+
+1. Reject artifacts claiming v2 cloud behavior when runtime family is below `v2.0.0`.
+2. Verify cloud auth/routing variables when cloud mode is declared:
+   - `K6_CLOUD_TOKEN`
+   - `K6_CLOUD_STACK_ID` when stack routing is required
+   - `K6_CLOUD_PROJECT_ID` when project routing is required
+3. Flag hard-coded tokens as `ERROR`.
+4. Flag undocumented cloud options/flags as `ERROR`.
+5. Enforce cloud option allowlist parity with builder:
+   - `options.cloud.projectID`
+   - `options.cloud.stackID`
+   - `options.cloud.distribution`
+   - `options.cloud.deleteSensitiveData`
+   - `options.cloud.staticIPs`
+   - `options.cloud.drop_metrics`
+   - `options.cloud.drop_tags`
+   - `options.cloud.keep_tags`
+6. Validate cloud distribution entries:
+   - every entry includes `loadZone` and `percent`
+   - `percent` values are integers
+   - total percent equals `100`
+
+## Cloud Paid Execution Compliance
+
+When validating cloud execution guidance or run procedures, enforce cost/idempotency guardrails:
+
+1. Flag `ERROR` if output proposes more than one cloud execution without explicit user confirmation.
+2. Flag `ERROR` if output proposes rerun while an existing run URL is present with `Running` status.
+3. Flag `ERROR` if output uses truncated terminal output as a reason to relaunch instead of checking the same run identity.
+4. Require `Cloud Execution Safety` evidence:
+   - `run_count`
+   - `first_run_url`
+   - `rerun_requested_by_user`
+   - `cost_confirmation`
+5. Flag `ERROR` when rerun is requested by user but `cost_confirmation` is missing or `no`.
+6. Flag `WARNING` when cloud mode is declared but run identity (`run_url`/`run_id`) is not traceable.
 
 ## Terminology Contract
 
@@ -66,7 +123,7 @@ Apply deterministic recommendation:
 
 ## Dynamic Capacity Protocol
 
-Audit this protocol whenever the input is an executable k6 artifact, a runnable plan, or a validation request that includes capacity claims.
+Audit this protocol whenever the input is an executable k6 artifact, a runnable plan, or a validation request that includes capacity claims. For pure `cloud-run`, missing local host capacity evidence must not by itself fail validation unless the artifact also claims local execution capacity.
 
 Cross-skill required fields:
 
@@ -80,8 +137,8 @@ Cross-skill required fields:
 
 High-risk gate audit expectation:
 
-- If projected load exceeds `500` VUs, validation must expect evidence that host audit was executed before generation (`node skills/k6-validate/scripts/audit-host.js`, or `python3 skills/k6-validate/scripts/audit-host.py` when Node.js is unavailable).
-- Missing pre-generation audit evidence for `>500` VU scenarios is a validation failure for executable artifacts.
+- If projected load exceeds `500` VUs on the current host, validation must expect evidence that host audit was executed before generation (`node skills/k6-validate/scripts/audit-host.js`, or `python3 skills/k6-validate/scripts/audit-host.py` when Node.js is unavailable).
+- Missing pre-generation audit evidence for `>500` VU current-host scenarios is a validation failure for executable artifacts.
 
 Contextual deterministic formulas (audit target):
 
@@ -98,15 +155,16 @@ Default context factors to validate:
 
 Validation expectations:
 
-1. `execution_context` must identify whether the run is `local`, `ci`, `container`, `cloud`, or `distributed`.
-2. `machine_profile` must reflect current evidence: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
+1. `execution_context` must identify whether the run is `local`, `ci`, `container`, `cloud`, or `distributed`, and whether the active load generator is current-host or remote cloud-managed.
+2. `machine_profile` must reflect current evidence when the current host generates load: `logical_cpu`, `free_ram_gb`, `fd_limit`, `ephemeral_port_budget`, environment type, and declared user restrictions.
 3. `projected_load` must reflect the actual executor shape being reviewed: target VUs, arrival rate, duration, stages, and `expected_iteration_duration_seconds` for arrival-rate executors.
    - `projected_load.expected_iteration_duration_seconds` must come from explicit user input, prior measured telemetry, or a conservative `[assumption-based]` estimate.
    - If that field is missing, validation must treat `arrival_rate_max` as non-deterministic and report the gap.
 4. `capacity_estimate.vus_max` and `capacity_estimate.arrival_rate_max` must be tied to the current `machine_profile`, not to a universal fixed threshold.
 5. `risk_status` must be coherent with the numeric relationship between `projected_load` and `capacity_estimate`.
 6. `safe_limit_recommendation` and `scale_out_recommendation` must include `additional_cpu_percent`, `additional_ram_gb`, and `additional_nodes` when risk is present.
-7. For `projected_load.target_vus > 500`, pre-generation host audit evidence must be present and consistent with `machine_profile`.
+7. For `projected_load.target_vus > 500` on the current host, pre-generation host audit evidence must be present and consistent with `machine_profile`.
+8. For pure `cloud-run`, remote cloud-worker capacity may remain `unknown`; local host capacity is advisory unless the artifact also includes local execution guidance.
 
 Required formula checks:
 
@@ -129,6 +187,7 @@ Incomplete-data rules:
 - If executable output claims `SAFE` without enough machine evidence, report that as a validation failure.
 - If executable output claims `AT_RISK` or `HIGH_RISK` with incomplete machine evidence, report that the risk assessment is unreliable until missing evidence is provided.
 - If runtime latency indicates overload (for example heavy tail growth, timeout spikes, or saturation signals), warn about potential coordinated omission even when pre-generation capacity evidence exists.
+- For pure `cloud-run`, do not fail validation solely because local machine evidence is absent; fail only when the artifact incorrectly presents local-capacity facts as verified or blocks remote execution on local limits.
 
 ## Validation Rules
 
@@ -202,11 +261,22 @@ Always enforce these validations as mandatory checks:
    - gRPC scripts must show connect/invoke/close lifecycle consistency.
    - WebSocket scripts must include open/message/error/close handling and an explicit bounded lifetime.
 6. **Dynamic capacity assessment is required for executable outputs**
-   - Flag as error when `execution_context`, `machine_profile`, `projected_load`, or `capacity_estimate` is missing without explicit `[assumption-based]` justification.
+   - Flag as error when `execution_context`, `machine_profile`, `projected_load`, or `capacity_estimate` is missing without explicit `[assumption-based]` justification for current-host execution artifacts.
    - Flag as error when `risk_status` contradicts the numeric comparison between projected load and current capacity.
    - Flag as error when `AT_RISK` or `HIGH_RISK` outputs omit the canonical capacity alert.
    - Flag as error when `additional_nodes` does not match the required formula for VU-driven or rate-driven execution.
    - Flag as warning when additional CPU or RAM guidance is omitted for `AT_RISK` or `HIGH_RISK` outputs.
+   - For pure `cloud-run`, treat remote capacity as `unknown` unless verified cloud-worker evidence exists; local capacity becomes advisory-only.
+7. **Cloud compatibility is required for cloud artifacts**
+   - Flag as error when cloud runtime family is unknown for cloud artifact claims.
+   - Flag as error when cloud options exceed the runtime-family allowlist.
+   - Flag as error when cloud distribution math is invalid.
+   - Flag as error when cloud mode is declared without explicit auth path (`K6_CLOUD_TOKEN` or `k6 cloud login` guidance).
+8. **Cloud paid execution guardrail compliance is required when cloud runs are present**
+   - Flag as error when multiple paid cloud runs are proposed without explicit user confirmation.
+   - Flag as error when rerun is proposed despite an existing running run URL.
+   - Flag as error when rerun is proposed for truncated output instead of same-run status recovery.
+   - Flag as error when `Cloud Execution Safety` evidence is missing for cloud run flows.
 
 ## Severity Assignment Rules
 
@@ -243,6 +313,7 @@ Output artifact requirements:
 **Output budget:**
 - Sections `Validation Summary` + `Mandatory Invariant Results` + `Detailed Findings` combined must target ≤ 600 tokens total.
 - Use a compact findings table with these columns: `#` · `Severity` · `Finding` · `Recommended Fix` (one-liner max).
+- Keep `Validation Summary` to verified facts only; unresolved items must be `unknown`.
 - Extended explanations, code examples, and multi-step remediation instructions belong exclusively in `Suggested Fixes`. Each fix should include:
   - `issue`: The problem detected
   - `severity`: ERROR, WARNING, or INFO
@@ -251,6 +322,7 @@ Output artifact requirements:
    - `estimated_time`: short estimate (for example `~5 min`)
 - Do not repeat finding descriptions between `Detailed Findings` and `Suggested Fixes` — `Detailed Findings` identifies; `Suggested Fixes` remediates.
 - **Token budget rule**: If combined findings exceed token budget, deprioritize INFO-level findings; ERROR and WARNING must always be reported.
+- **Compactness rule**: If section content is already actionable, do not add explanatory filler.
 
 For common anti-patterns, point to `skills/k6-validate/references/remediation-playbooks.md` and include the matching playbook name.
 
@@ -299,12 +371,14 @@ Keep this file focused on validation workflow. Place deep guidance in:
 3. Validate syntax and structure.
 4. Validate performance best practices and protocol-specific rules.
 5. Enforce required threshold, load-profile, and lifecycle-hygiene invariants.
-6. Audit the Dynamic Capacity Protocol and verify formula coherence when capacity claims are present or required, including mandatory pre-generation host-audit evidence for projected loads above 500 VUs.
-7. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
-8. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
-9. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
-10. Reference remediation playbooks for every fixable finding that matches a known anti-pattern.
-11. Return deterministic report in `validation-report.md` using Markdown and the Output Contract section order.
+6. Audit the Dynamic Capacity Protocol and verify formula coherence when current-host capacity claims are present or required, including mandatory pre-generation host-audit evidence for current-host projected loads above 500 VUs.
+7. Audit Cloud Compatibility Validation: version-family match, cloud allowlist, auth/routing completeness, blocking login readiness, and distribution math.
+8. Audit Cloud Paid Execution Compliance: single paid run policy, rerun confirmation, same-run recovery, and `Cloud Execution Safety` traceability.
+9. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
+10. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
+11. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
+12. Reference remediation playbooks for every fixable finding that matches a known anti-pattern.
+13. Return deterministic report in `validation-report.md` using Markdown and the Output Contract section order.
 
 ## Local Evaluation Workspace Policy
 

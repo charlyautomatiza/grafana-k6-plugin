@@ -1,5 +1,67 @@
 # k6 Protocol-Specific Patterns
 
+## Grafana Cloud Compatibility (v1.x/v2.x)
+
+### Runtime Families
+
+- `V0_53_TO_V1_5`: `>=0.53.0` and `<1.6.0`
+- `V1_6_PLUS_V1_X`: `>=1.6.0` and `<2.0.0`
+- `V2_0_PLUS`: `>=2.0.0`
+
+Builder must resolve exact version with `k6 version` before cloud artifact emission.
+
+### Cloud Artifact Modes
+
+1. `cloud-run`: `k6 cloud run <script>`
+2. `cloud-streaming-local-execution`: `k6 cloud run --local-execution <script>`
+3. `local-only`: `k6 run <script>`
+
+### Version-Gated Output Rules
+
+1. `V0_53_TO_V1_5`:
+  - Emit login/run/local-execution guidance only.
+  - Do not emit stack/project workflow assumptions by default.
+2. `V1_6_PLUS_V1_X`:
+  - Allow stack routing via `options.cloud.stackID` and `K6_CLOUD_STACK_ID`.
+3. `V2_0_PLUS`:
+  - Allow verified v2 options under `options.cloud`.
+  - Require stack-aware routing guidance for cloud commands.
+
+### Cloud Options Allowlist
+
+- `options.cloud.projectID`
+- `options.cloud.stackID`
+- `options.cloud.distribution`
+- `options.cloud.deleteSensitiveData`
+- `options.cloud.staticIPs`
+- `options.cloud.drop_metrics`
+- `options.cloud.drop_tags`
+- `options.cloud.keep_tags`
+
+### Cloud Environment Variable Safety
+
+- Use `K6_CLOUD_TOKEN` for non-interactive auth.
+- Use `K6_CLOUD_STACK_ID` and `K6_CLOUD_PROJECT_ID` for routing.
+- Keep script cloud-managed values in `__ENV`.
+
+### Cloud Login Readiness
+
+Before any cloud execution attempt:
+
+1. Prefer `K6_CLOUD_TOKEN` for non-interactive auth.
+2. If the token is absent, verify that `k6 cloud project list --json` succeeds.
+3. If the project-list check fails, stop cloud execution guidance and tell the user to run `k6 cloud login` first.
+4. Treat missing login/auth readiness as blocking for cloud execution, not as an optional warning.
+
+### Distribution Validation
+
+When `options.cloud.distribution` is present:
+
+1. Each entry includes `loadZone` and `percent`.
+2. `percent` values are integers.
+3. Percent sum equals `100`.
+4. If invalid, block runnable output until corrected.
+
 ## HTTP
 
 ### Timeout Coherence Rule
