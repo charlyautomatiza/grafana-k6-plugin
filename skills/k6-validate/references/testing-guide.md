@@ -60,6 +60,7 @@ Expected result:
 - Severity includes `ERROR`
 - Finding identifies hardcoded credential anti-pattern
 - Remediation uses `__ENV` variables
+- Evidence and remediation must keep credential literal redacted (do not echo input secret value)
 
 ## Manual Regression Cases
 

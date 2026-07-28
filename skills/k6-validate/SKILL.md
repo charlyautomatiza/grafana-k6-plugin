@@ -48,6 +48,7 @@ Do not emit final validation findings after this fallback.
 2. Do not state inferred conditions as facts in `Validation Summary`.
 3. If a required fact cannot be verified, mark it `unknown` and include a single unblocker question in `Scope and Assumptions`.
 4. Keep language compact and action-oriented; avoid narrative repetition.
+5. Never reproduce credential material from input scripts. For tokens, passwords, API keys, cookies, auth headers, connection strings, or secret query values, use redacted placeholders plus line references. Preferred placeholders: `******` (default) or `<REDACTED_SECRET>` when typed labeling is needed.
 
 ## Language Policy
 
@@ -317,10 +318,11 @@ Output artifact requirements:
 - Extended explanations, code examples, and multi-step remediation instructions belong exclusively in `Suggested Fixes`. Each fix should include:
   - `issue`: The problem detected
   - `severity`: ERROR, WARNING, or INFO
-  - `evidence`: Code snippet or line reference showing the issue
-  - `fix_snippet`: Executable corrected code (when applicable)
+  - `evidence`: Sanitized code snippet or line reference showing the issue (must redact secrets/sensitive literals)
+  - `fix_snippet`: Executable corrected code (when applicable) that uses safe placeholders or `__ENV` variables; never copy credential literals from the input
    - `estimated_time`: short estimate (for example `~5 min`)
 - Do not repeat finding descriptions between `Detailed Findings` and `Suggested Fixes` — `Detailed Findings` identifies; `Suggested Fixes` remediates.
+- For credential findings, identify secret type + location and keep values fully redacted in all sections.
 - **Token budget rule**: If combined findings exceed token budget, deprioritize INFO-level findings; ERROR and WARNING must always be reported.
 - **Compactness rule**: If section content is already actionable, do not add explanatory filler.
 

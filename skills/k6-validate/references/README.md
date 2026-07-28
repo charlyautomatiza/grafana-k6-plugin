@@ -44,8 +44,8 @@ Use this exact runtime family taxonomy across plan, builder, and validate:
 Each finding includes:
 - **Description** — What problem was detected
 - **Severity** — ERROR / WARNING / INFO
-- **Location** — Line number(s) in script
-- **Remediation** — Code example showing the fix
+- **Location** — Line number(s) in script (or sanitized snippet)
+- **Remediation** — Sanitized code example showing the fix (never reproduce literal secrets from input scripts; use `******` by default or `<REDACTED_SECRET>` when typed labeling is needed)
 - **Why** — Brief explanation of the impact
 
 ## Output Contract Alignment
@@ -58,6 +58,7 @@ Validation output must stay deterministic and compact:
 - Ensure every finding has severity + at least one actionable fix snippet in `Suggested Fixes`
 - Group findings by severity badge in this order: 🔴, 🟡, ℹ️
 - Add a fix priority matrix with estimated remediation time
+- Redact credential values in all evidence and fix snippets; report secret type + location instead of literal values
 
 ## Scripted Validation Procedures
 

@@ -7,6 +7,7 @@ Use this guide for deterministic and cost-efficient validation reports.
 1. Every finding must be backed by direct evidence.
 2. Unknown or unverified context must be labeled `unknown`.
 3. Do not convert assumptions into summary facts.
+4. When evidence contains credentials or tokens, keep values fully redacted and reference line/location only.
 
 ## Compact Rules
 
