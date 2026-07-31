@@ -9,6 +9,7 @@ Complete reference materials for comprehensive k6 performance test planning.
 - **[protocol-guide.md](protocol-guide.md)** — HTTP, gRPC, and browser protocol patterns and examples
 - **[data-integration.md](data-integration.md)** — CSV/JSON/environment variable data source patterns
 - **[certainty-and-compact-output.md](certainty-and-compact-output.md)** — Verified-facts-only and compact response guidance
+- **[exploratory-planning.md](exploratory-planning.md)** — Auto-detected exploratory mode, inferred flows, and provisional handoff rules
 
 ## Core Topics
 
@@ -18,6 +19,7 @@ Complete reference materials for comprehensive k6 performance test planning.
 - Protocol-specific planning (HTTP, gRPC, browser VU requirements)
 - Data source selection and integration strategies
 - HTTP method confirmation and auth discovery for executable plans
+- Exploratory planning from estimated load goals or application codebase context
 - Deterministic next-step selection from unresolved dependencies
 - Cloud runtime-family gating for v1.x/v2.x compatibility
 - Cloud distribution validation (`options.cloud.distribution` percent sum must equal 100)
@@ -42,17 +44,19 @@ Verified cloud routing/auth env keys:
 - **Scenario type**: objective shape (`load`, `stress`, `spike`, `soak`, `smoke`) used to select executor strategy.
 - **Profile**: intensity preset (`minimal`, `standard`, `aggressive`) used to derive default `vus` and `duration` when missing.
 - **Round**: one consolidated question block in the same adaptive question system; baseline questions are Round 1 and optional tie-break is Round 2.
+- **Exploratory mode**: suggested plan generation from partial requirements or codebase evidence, with explicit pending clarifications.
 - **Explicit** means user-provided; **derived** means deterministic defaults declared in assumptions.
 
 ## Implementation Rules
 
-1. **Plans must include explicit thresholds** — provided by user or derived from defaults
+1. **Plans must include explicit thresholds** — provided by user, derived from defaults, or emitted as `suggested_sla` candidates in exploratory mode
 2. **Plans must include explicit load profile** — minimum: `vus` and `duration`, or staged equivalents
 3. **Missing critical parameters trigger the question protocol** before plan generation
 4. **All assumptions must be listed** in output when defaults are applied
 5. **Each plan includes executor recommendation** with explicit rationale
 6. **Runnable URL hard-coding is forbidden** in executable output; require `__ENV.BASE_URL` style variables
 7. **Auth discovery is mandatory** before final handoff to k6-builder when auth requirements are uncertain
+8. **Exploratory plans must remain non-runnable** until `ready_for_builder` blockers are cleared
 
 ## Clarification Contract (Minimal)
 
@@ -73,6 +77,7 @@ Rules:
 
 - If core test shape is clear but `target` or `sla` is missing, generate a provisional plan with `[assumption-based]` labels.
 - Always include `pending_questions` listing each assumption and why it is needed.
+- If application-context exploration yields candidate routes or flows, include them under `inferred_targets` or `inferred_flows` and keep `ready_for_builder: false`.
 
 ## HTTP Planning Requirements
 
@@ -110,10 +115,24 @@ When building a test plan, the skill gathers these decisions:
 3. **SLA requirements** — latency (p95/p99), error rate, success rate?
 4. **Protocol context** — HTTP, gRPC, browser, or mixed?
 5. **Load profile** — explicit VUs/duration, or derive from scenario?
+6. **Exploratory evidence** — is there enough app or request context to suggest targets, flows, and SLA candidates?
 
 ## Example Workflow
 
 User asks: "plan a k6 load test for my API"
+
+1. Executor asks: What's the target URL?
+2. Executor asks: What scenario type? (default: load)
+3. Executor asks: What are your SLA requirements? (default: standard profile)
+4. Executor derives: HTTP protocol, ramping-vus executor, standard load profile
+5. Executor generates: Complete plan with thresholds, stages, and assumptions listed
+
+Exploratory variant:
+
+1. User asks: "Quiero validar si soportaré 2 mil usuarios concurrentes durante 1h para los flujos principales de mi backend"
+2. Executor derives: `scenario=load` from the sustained validation goal and inspects the available app context if the workspace contains the backend
+3. Executor suggests: candidate routes or business flows, one or more `suggested_sla` values from profile defaults, and explicit `pending_clarifications`
+4. Executor marks: `plan_mode: exploratory` and `ready_for_builder: false`
 
 1. Executor asks: What's the target URL?
 2. Executor asks: What scenario type? (default: load)

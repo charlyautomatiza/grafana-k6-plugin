@@ -237,6 +237,16 @@ Incomplete-data rules:
    - **Anonymous default export function** — `export default function() {}` without a name is a quality violation. Flag as `WARNING`: "Default export function should be named for traceability and debuggability. Example: `export default function runLoad() {}`". The naming convention is `run<ScenarioType>` or `run<Protocol><ScenarioType>`.
 </validation-rules>
 
+## Provisional Artifact Handling
+
+When the artifact or upstream handoff is explicitly exploratory or provisional (`plan_mode: exploratory`, `ready_for_builder: false`, `pending_clarifications`, or pervasive `[assumption-based]` markers):
+
+1. Keep security, lifecycle hygiene, cloud compatibility, and cloud paid execution guardrails as hard gates.
+2. Treat missing confirmed thresholds, incomplete load-profile confirmation, or missing current-host capacity evidence as `WARNING` instead of `ERROR` only when the provisional state is explicit and the unresolved evidence is called out clearly.
+3. Do not issue `PASS` for provisional artifacts; the highest allowed status is `WARN` until runnable blockers are resolved.
+4. In `Scope and Assumptions`, list the provisional markers exactly as they appear in the artifact or handoff.
+5. In `Next Step`, prioritize the first clarification required to convert the artifact into a final runnable candidate.
+
 ## Required k6 Invariants
 
 Always enforce these validations as mandatory checks:

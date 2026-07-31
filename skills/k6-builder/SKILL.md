@@ -77,6 +77,12 @@ Do not emit final artifact content after this fallback.
    - Use `__ENV.BASE_URL` (or protocol-equivalent env var) placeholder and mark all unresolved values as `[assumption-based]`.
    - Append a `pending_questions` block with one direct question for the unresolved target.
 
+   **Upstream exploratory handoff policy:**
+   - If input from `k6-plan` includes `plan_mode: exploratory`, `ready_for_builder: false`, `inferred_targets`, `inferred_flows`, or `pending_clarifications`, do not treat that input as executable-ready.
+   - Preserve every `inferred` or `[assumption-based]` field in the builder output and carry unresolved items into a `pending_questions` block.
+   - Generate a partial template only when the user explicitly wants to continue from the exploratory plan; otherwise ask for the highest-priority runnable blocker.
+   - Never upgrade inferred routes, auth requirements, or SLA values into confirmed build inputs without explicit confirmation.
+
    Additional questions must be integrated into the same question system, not handled as a separate side flow:
    - Add an HTTP method question when `protocol=http` and the method cannot be inferred safely.
    - Add one or more authentication questions when auth is required or unknown and executable output depends on it.
@@ -113,7 +119,8 @@ Apply this policy in every builder response:
 1. Report only data that is verifiably known from user input or direct tool/runtime evidence in the current task.
 2. Do not present inferred values as facts in the final output.
 3. If a value is required but not verified, mark it as `unknown` and ask a single unblocker question.
-4. Do not fabricate machine/runtime numbers in summaries.
+4. If upstream planning metadata is exploratory, preserve its uncertainty markers and keep `ready_for_builder: false` semantics intact.
+5. Do not fabricate machine/runtime numbers in summaries.
 
 ## Terminology Contract
 

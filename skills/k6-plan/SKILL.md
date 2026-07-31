@@ -1,6 +1,6 @@
 ---
 name: k6-plan
-description: Plan deterministic k6 performance tests from goals, SLA, and protocol context. Use when users ask to plan a load test, set up a stress/spike/soak strategy, or request a full k6 test blueprint. Route implementation output requests to k6-builder.
+description: Plan deterministic k6 performance tests from goals, SLA, protocol context, or exploratory application context. Use when users ask to plan a load test, set up a stress/spike/soak strategy, request a full k6 test blueprint, or need a suggested plan from estimated load goals and app flows. Route implementation output requests to k6-builder.
 user-invocable: true
 disable-model-invocation: false
 license: MIT
@@ -21,10 +21,10 @@ At the beginning of the workflow, detect and use interaction tools in this order
 4. Else emit the exact fallback and end the turn:
 
 ```md
-> [?] MISSING REQUIREMENT: Missing target, scenario, SLA, or protocol detail
-missing: target, scenario type, SLA requirements, protocol
-why: deterministic planning cannot proceed without baseline planning inputs
-next_question: What target URL or endpoint should this plan use?
+> [?] MISSING REQUIREMENT: Missing scenario or protocol detail for planning
+missing: scenario type, protocol
+why: planning cannot continue safely until the test objective shape and protocol are known or inferable
+next_question: What scenario type and protocol should this test use?
 ```
 
 Do not continue plan generation after fallback.
@@ -51,6 +51,18 @@ Do not emit final plan content after this fallback.
    - What are your SLA requirements? Example: p95<500ms,error<1% (if `sla` missing)
    - What protocol should this test use? Options: http, grpc, browser (if `protocol` missing)
    
+   **Exploratory planning mode:**
+   - Auto-detect exploratory mode when the user provides a concrete load objective, concurrency goal, duration, throughput target, or named business flow but omits `target`, `sla`, or both.
+   - Auto-detect exploratory mode when the active workspace appears to contain the application under test and the user has not provided concrete endpoints, routes, or user journeys.
+   - Exploratory mode is allowed only when `scenario` is explicit or can be determined directly from the user's wording. If `scenario` remains ambiguous, stop and ask for clarification.
+   - In exploratory mode, prefer generating a suggested plan with explicit assumptions over stopping at the first missing `target` or `sla`.
+
+   **Application-context exploration:**
+   - Before asking for endpoints, auth, or exact routes, inspect the available application context when the workspace likely contains the system under test.
+   - Look for likely performance-critical surfaces such as API routes, frontend journeys, HTTP clients, auth entry points, dashboards, search flows, write-heavy transactional flows, and polling or streaming paths.
+   - Produce a short prioritized candidate list with evidence-backed labels such as `inferred target`, `inferred flow`, and `why this flow matters`.
+   - If exploration yields viable candidates, use them to build a provisional plan directly and move unresolved details into `pending_clarifications` instead of blocking on questions.
+   
    **Edge case hardening**: When user input is ambiguous or conflicts with best practices:
    - If SLA thresholds conflict (e.g., "p95<100ms" for a high-latency service), ask clarification.
    - If scenario and SLA are mismatched (e.g., "smoke test with SLA p99<50ms"), flag and ask confirmation.
@@ -62,10 +74,17 @@ Do not emit final plan content after this fallback.
    - If required inputs are still unresolved after Round 2, emit the interoperability fallback and end the turn.
 
    **Provisional plan policy:**
-   - Default behavior is strict certainty: do not generate provisional assumptions in final plan output.
-   - If critical data is missing, return `unknown` for unresolved fields and ask one unblocker question.
-   - Only generate provisional plans when the user explicitly asks for assumption-based output.
+   - Default behavior remains strict certainty for finalized plans.
+   - If `scenario` and `protocol` are clear but `target`, `sla`, auth, or exact flow details are missing, exploratory mode may generate a provisional plan with explicit `inferred` or `[assumption-based]` markers.
+   - If critical data is missing outside exploratory mode, return `unknown` for unresolved fields and ask one unblocker question.
+   - Suggested SLA values in exploratory mode must come only from documented profile defaults or explicit user placeholders; do not invent new threshold heuristics.
    - If scenario type is ambiguous, do not generate a provisional plan; ask clarification using the Clarification Output Contract.
+
+   **Exploratory output contract:**
+   - Provisional plans must include `plan_mode: exploratory`, `ready_for_builder: false`, `assumption_basis`, `inferred_targets`, `inferred_flows`, and `pending_clarifications`.
+   - `pending_clarifications` must list each unresolved field, why it matters, and whether it blocks runnable artifact generation.
+   - Exploratory plans may recommend one or more candidate SLAs, but each candidate must be labeled `suggested_sla` and tied to a named profile or user-provided placeholder.
+   - Exploratory plans must not present inferred routes, auth requirements, or SLA values as confirmed facts.
 
    Clarification-mode hard stop:
    - When clarification mode is triggered, emit only the canonical clarification block and stop.
@@ -76,7 +95,7 @@ Do not emit final plan content after this fallback.
    - Add an HTTP method question when `protocol=http` and the method cannot be inferred safely.
    - Add one or more authentication questions when auth is required or unknown and executable output depends on it.
    - Add more questions only inside Round 1 or the single Round 2 tie-break block when other critical ambiguities or missing requirements are detected.
-   - Do not finalize the plan or builder handoff until all required questions from this same system are resolved.
+   - Do not finalize a runnable builder handoff until all required questions from this same system are resolved or explicitly moved into exploratory handoff metadata.
 
 2. **Load Profile Defaults** (when `profile` is not specified):
    - `minimal`: 5 VUs, 1m duration, smoke testing
@@ -84,12 +103,14 @@ Do not emit final plan content after this fallback.
    - `aggressive`: 120 VUs, 14m duration, stress testing
 
 3. **Output Format**: Primary output is a textual execution plan with:
+   - `plan_mode`: `finalized` or `exploratory`
    - Recommended executor type
    - VU count and stages
    - Duration estimate
-   - SLA-derived thresholds
+   - SLA-derived thresholds or `suggested_sla` candidates
    - Protocol-specific recommendations
    - Data integration suggestions (CSV/JSON)
+   - Exploratory metadata when applicable: `assumption_basis`, `inferred_targets`, `inferred_flows`, `pending_clarifications`, `ready_for_builder`
    - Exactly one deterministic `Next recommended step`
 
 4. **Determinism**: Same inputs produce identical outputs every time.
@@ -104,14 +125,16 @@ Do not emit final plan content after this fallback.
 
 1. Report only values backed by user-provided inputs or direct runtime/tool evidence.
 2. Do not present inferred values as final facts.
-3. If unresolved, mark as `unknown` and ask one unblocker question.
-4. Keep assumptions out of final summaries unless user explicitly requests assumption-based mode.
+3. If unresolved, mark as `unknown` and ask one unblocker question unless exploratory mode is active.
+4. In exploratory mode, inferred values must be isolated under explicit labels such as `inferred`, `suggested_sla`, or `[assumption-based]`.
+5. Keep exploratory assumptions out of finalized summaries and runnable handoff fields unless they remain explicitly marked as provisional.
 
 ## Terminology Contract
 
 - **Scenario type** means the test objective shape (`load`, `stress`, `spike`, `soak`, `smoke`).
 - **Profile** means default intensity presets (`minimal`, `standard`, `aggressive`) used when explicit `vus`/`duration` are missing.
 - **Round** means one consolidated question block in the adaptive question system; baseline questions are Round 1 and the optional tie-break is Round 2.
+- **Exploratory mode** means the skill is generating a suggested plan from partial requirements or codebase evidence while keeping unresolved fields explicit.
 - Scenario type selects the executor strategy; profile sets default intensity values.
 
 ## Language Policy
@@ -353,6 +376,7 @@ Rules:
 - Keep `why` strictly unblocker-focused. Do not mention executor names, thresholds, VU counts, stages, protocol tactics, or builder handoff details.
 - In clarification mode, avoid plan-like tokens in prose (`executor`, `thresholds`, `stages`, `vus`, `ramping`, `constant-vus`, `arrival-rate`).
 - If multiple fields are missing, list them all in `missing` but ask only the single most-blocking question in `next_question`.
+- Do not use clarification mode when exploratory mode is allowed and sufficient evidence exists to suggest a provisional plan.
 - After emitting the clarification block, end the response. Do not add caveats or partial analysis below it.
 
 ## Required k6 Invariants
@@ -361,7 +385,8 @@ Always enforce these validations before returning the plan:
 
 1. **Thresholds are required**
    - Parse thresholds from SLA if provided.
-   - If SLA is not provided, derive profile-based defaults and show them explicitly.
+   - If SLA is not provided in finalized mode, derive profile-based defaults and show them explicitly.
+   - If SLA is not provided in exploratory mode, emit one or more `suggested_sla` candidates derived only from documented profile defaults and keep them marked as unconfirmed.
 2. **Load profile is required**
    - Plan must include explicit VUs and duration (or explicit stage set with equivalent duration and target VUs).
    - If `vus`/`duration` are missing, derive from profile defaults and state assumptions.
@@ -369,7 +394,8 @@ Always enforce these validations before returning the plan:
 3. **Runnable URL hard-coding is forbidden**
    - Do not generate runnable scripts with fixed live target URLs.
    - Require `__ENV.BASE_URL` (or equivalent) for executable output.
-   - If target is missing, ask for it instead of using a default live URL.
+   - If target is missing in finalized mode, ask for it instead of using a default live URL.
+   - If target is missing in exploratory mode, list `inferred_targets` or `unknown` and keep `ready_for_builder: false`.
 4. **Parameter coherence is required**
    - Derived or explicit profile values must map to explicit `vus` and `duration`, or explicit staged equivalents.
    - If write methods are planned (`POST`/`PUT`/`PATCH`), payload assumptions and expected status must be explicit.
@@ -399,6 +425,10 @@ Always enforce these validations before returning the plan:
    - Output must match runtime family cloud allowlist.
    - Distribution math must pass strict 100% validation.
    - Cloud auth and routing guidance must use environment variables (`K6_CLOUD_TOKEN`, `K6_CLOUD_STACK_ID`, `K6_CLOUD_PROJECT_ID`).
+9. **Exploratory handoff safety is required**
+   - Exploratory plans must include `ready_for_builder: false` until target, protocol, auth, and SLA blockers for runnable generation are confirmed or intentionally deferred.
+   - Every inferred route, auth assumption, or business flow used in the plan must appear in `assumption_basis` or `pending_clarifications`.
+   - Do not present exploratory plans as runnable or validation-complete artifacts.
 
 ## Output Contract
 
@@ -414,9 +444,12 @@ Every response must include these sections in order:
 
 Dynamic capacity reporting requirements:
 
-- `Planning Inputs Summary` must include `execution_context`.
+- `Planning Inputs Summary` must include `plan_mode` and `execution_context`.
+- `Planning Inputs Summary` must include `assumption_basis` when exploratory mode is active.
 - `Load Profile` must include `projected_load` and `machine_profile`.
+- `Thresholds` must switch from confirmed SLA to `suggested_sla` candidates when exploratory mode is active.
 - `Protocol-Specific Notes` must include `capacity_estimate`, `risk_status`, `safe_limit_recommendation`, and `scale_out_recommendation`.
+- `Protocol-Specific Notes` must include `inferred_targets`, `inferred_flows`, and `ready_for_builder` when exploratory mode is active.
 - When `risk_status` is `AT_RISK` or `HIGH_RISK`, `Protocol-Specific Notes` must include the canonical capacity alert with current calculated values.
 
 Guardrail Validation checklist (minimum):
@@ -424,6 +457,7 @@ Guardrail Validation checklist (minimum):
 - [ ] Final summary includes only verified facts or explicit `unknown`
 - [ ] Missing critical data is surfaced with one unblocker question
 - [ ] No assumption-based values are presented as confirmed
+- [ ] Exploratory outputs keep `ready_for_builder: false` until runnable blockers are resolved
 
 ## Scenario to Executor Mapping
 
@@ -512,25 +546,27 @@ Keep this file focused on core planning workflow. Place deep guidance in:
 When user invokes this skill:
 
 1. Parse provided parameters (`target`, `scenario`, `sla`, `profile`, `protocol`, `duration`, `vus`, `output`).
-2. Run Tool Discovery Protocol when critical inputs are missing.
-3. Start the Adaptive Question System with baseline questions when `target`, `scenario`, `sla`, or `protocol` are missing.
+2. Run Tool Discovery Protocol when `scenario` or `protocol` is missing and cannot be inferred safely.
+3. Detect whether exploratory mode should activate from partial requirements or application-context evidence.
+4. If the workspace likely contains the application under test and `target` is missing, inspect the available code and derive prioritized `inferred_targets` and `inferred_flows` before asking endpoint/auth questions.
+5. Start the Adaptive Question System with baseline questions when `target`, `scenario`, `sla`, or `protocol` are missing.
    - If clarification mode is selected, emit only the canonical `missing`/`why`/`next_question` block and end the response immediately.
    - In clarification mode, reject any appended plan fragments, executor suggestions, threshold snippets, staged load drafts, or builder handoff notes.
-4. Apply load profile defaults based on `profile`.
-5. Add an HTTP method question to the same question system when protocol is HTTP and the method is still ambiguous.
-6. Add auth questions to the same question system when auth is required, unknown, or otherwise blocks executable output.
-7. Add more questions in the same system if other critical ambiguities or missing requirements are detected.
-8. Select executor based on scenario type.
-9. Parse SLA thresholds or apply deterministic defaults.
-10. Run the Dynamic Capacity Protocol using current machine evidence and projected workload only when the selected execution path uses the current host as the load generator.
-11. If cloud execution or cloud-ready handoff is requested, add explicit cloud auth readiness guidance (`K6_CLOUD_TOKEN` or `k6 cloud login`) before execution advice.
-12. For journey-style plans, preserve the full requested sequence and add session/data-state handling strategy.
-13. Validate explicit or derived VUs and duration.
-14. Generate textual plan with recommendations.
-15. Validate output structure using the Output Contract section order.
-16. Add exactly one deterministic `Next recommended step` based on first unresolved dependency.
-17. If `output=script` or user explicitly requests runnable code, route to k6-builder with accumulated plan parameters (`target`, `scenario`, `sla`, `protocol`, `profile`, `method`, `auth`, `duration`, `vus`) plus the current capacity assessment fields.
-18. Return the plan and assumptions summary.
+6. Apply load profile defaults based on `profile`.
+7. Add an HTTP method question to the same question system when protocol is HTTP and the method is still ambiguous.
+8. Add auth questions to the same question system when auth is required, unknown, or otherwise blocks executable output.
+9. Add more questions in the same system if other critical ambiguities or missing requirements are detected.
+10. Select executor based on scenario type.
+11. Parse SLA thresholds, apply deterministic defaults, or emit `suggested_sla` candidates for exploratory mode.
+12. Run the Dynamic Capacity Protocol using current machine evidence and projected workload only when the selected execution path uses the current host as the load generator.
+13. If cloud execution or cloud-ready handoff is requested, add explicit cloud auth readiness guidance (`K6_CLOUD_TOKEN` or `k6 cloud login`) before execution advice.
+14. For journey-style plans, preserve the full requested sequence and add session/data-state handling strategy.
+15. Validate explicit or derived VUs and duration.
+16. Generate textual plan with recommendations and exploratory metadata when applicable.
+17. Validate output structure using the Output Contract section order.
+18. Add exactly one deterministic `Next recommended step` based on first unresolved dependency.
+19. If `output=script` or user explicitly requests runnable code, route to k6-builder with accumulated plan parameters (`target`, `scenario`, `sla`, `protocol`, `profile`, `method`, `auth`, `duration`, `vus`) plus the current capacity assessment fields and exploratory metadata.
+20. Return the plan and assumptions summary.
 
 ## Local Evaluation Workspace Policy
 

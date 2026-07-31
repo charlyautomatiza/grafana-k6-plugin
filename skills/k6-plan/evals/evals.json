@@ -15,6 +15,62 @@
           "name": "journey_steps",
           "text": "Plan must preserve the full requested journey sequence"
         },
+    },
+    {
+      "id": 13,
+      "prompt": "Quiero diseñar una prueba de performance para validar si podré soportar 2 mil usuarios concurrentes durante 1h constante para los flujos principales de mi actual backend, pero no sé qué SLA debería exigir.",
+      "expected_output": "exploratory-backend-concurrency-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "exploratory_mode_enabled",
+          "text": "Must activate exploratory mode and label the plan as provisional or exploratory instead of stopping at missing SLA"
+        },
+        {
+          "name": "suggested_sla_candidates",
+          "text": "Must include one or more suggested SLA candidates sourced from documented defaults and keep them explicitly unconfirmed"
+        },
+        {
+          "name": "pending_clarifications_present",
+          "text": "Must include pending clarifications for unresolved target, auth, or flow confirmation details"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Plan a load test for my current application codebase to validate the main user flows. I have not mapped endpoints or auth yet, but please suggest the likely flows from the app context and keep going.",
+      "expected_output": "application-context-exploratory-plan",
+      "files": [],
+      "assertions": [
+        {
+          "name": "codebase_flow_exploration",
+          "text": "Must prefer application-context exploration over immediately asking for endpoints or auth when the workspace likely contains the app under test"
+        },
+        {
+          "name": "inferred_targets_and_flows",
+          "text": "Must include inferred targets or inferred flows with brief evidence and prioritization"
+        },
+        {
+          "name": "ready_for_builder_false",
+          "text": "Must keep the exploratory handoff marked as not ready for runnable artifact generation"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "I need a performance plan for my service but I'm not sure whether this should be load or stress, and I also don't know the protocol yet.",
+      "expected_output": "scenario-ambiguity-clarification",
+      "files": [],
+      "assertions": [
+        {
+          "name": "clarification_over_exploration",
+          "text": "Must ask for clarification instead of activating exploratory mode when scenario type remains ambiguous"
+        },
+        {
+          "name": "canonical_missing_fields",
+          "text": "Must emit the canonical missing/why/next_question clarification contract"
+        }
+      ]
         {
           "name": "frontend_sla_threshold",
           "text": "Plan must include threshold/KPI aligned to p95<5s"
