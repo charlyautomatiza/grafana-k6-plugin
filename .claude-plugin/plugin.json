@@ -1,11 +1,14 @@
 {
   "name": "grafana-k6",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Claude Skills for k6 performance testing with plan-builder-validate lifecycle: planning strategy, runnable artifact generation, and script/config quality validation",
   "author": {
     "name": "charlyautomatiza",
-    "url": "https://github.com/charlyautomatiza/grafana-k6-skill"
+    "url": "https://github.com/charlyautomatiza/grafana-k6-plugin"
   },
-  "repository": "charlyautomatiza/grafana-k6-skill",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/charlyautomatiza/grafana-k6-plugin.git"
+  },
   "license": "MIT"
 }
