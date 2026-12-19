@@ -247,6 +247,7 @@ Always enforce these validations as mandatory checks:
    - If user provides explicit SLA values in the validation prompt/context, compare thresholds against that SLA.
    - Flag as warning when thresholds exist but are more lax than stated SLA.
    - For multi-environment artifacts with one declared SLA, threshold divergence across environments is `ERROR` because it violates cross-env SLA coherence expected by `k6-builder`.
+   - Audit whether each threshold's metric and tag scope can produce observations, and assess supplied runtime evidence using `references/threshold-validation-rules.md` (Metric Observation Coverage). Report proven gaps as `WARNING`; keep unavailable evidence `unknown`.
 2. **Load profile is required**
    - Flag as error when no explicit load profile exists.
    - Require explicit `vus` and `duration` for time-based cases, or clear equivalent (`stages`, `iterations` + `vus`) for scenario-based definitions.
@@ -376,7 +377,7 @@ Keep this file focused on validation workflow. Place deep guidance in:
 6. Audit the Dynamic Capacity Protocol and verify formula coherence when current-host capacity claims are present or required, including mandatory pre-generation host-audit evidence for current-host projected loads above 500 VUs.
 7. Audit Cloud Compatibility Validation: version-family match, cloud allowlist, auth/routing completeness, blocking login readiness, and distribution math.
 8. Audit Cloud Paid Execution Compliance: single paid run policy, rerun confirmation, same-run recovery, and `Cloud Execution Safety` traceability.
-9. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
+9. Audit threshold observation coverage; if explicit SLA is present, also compare script thresholds against it and emit `WARNING` for more lax thresholds.
 10. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
 11. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
 12. Reference remediation playbooks for every fixable finding that matches a known anti-pattern.

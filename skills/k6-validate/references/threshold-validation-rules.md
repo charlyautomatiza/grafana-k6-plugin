@@ -34,6 +34,17 @@
 - **Validation rule:** Should correlate with error rate (inverse relationship)
 - **Terminology rule:** Use **Checks Pass Rate** as canonical term. Treat "success rate" as synonym only when explicitly mapped to `checks`.
 
+## Metric Observation Coverage
+
+A threshold result without observations does not prove its SLO, even if reported as passing. Check each threshold against its exact metric and complete tag selector:
+
+- In script-only review, trace producers through the provided entry points, scenario `exec` functions, helpers, imports, and applicable lifecycle functions. A `checks` threshold needs a reachable `check()` producer; a custom metric threshold needs a reachable sample-producing call such as `.add()`, with matching tags for a scoped threshold.
+- If the provided artifacts establish that no corresponding producer or matching reachable sample-producing path exists, emit a `WARNING` identifying the threshold and evidence, and recommend adding or connecting a producer with matching tags. This is a static coverage gap, not proof of a runtime sample count. A reachable producer alone does not prove observations occurred.
+- If code, imports, execution paths, or tag values are incomplete or dynamic and absence cannot be established, label coverage `unknown`; request the missing artifacts or runtime evidence rather than claiming zero samples or a proven gap.
+- For supplied runtime evidence, match the same run and exact metric and tag scope. An explicit zero observation count (for checks, zero passes plus zero failures) means `unverified/no data`, not an SLO pass, even when the threshold result says pass. Emit a `WARNING` and recommend exercising the producer and collecting scoped counts. Observations in an aggregate or another tag subset do not establish observations in this scope.
+- A known positive count removes the no-data concern for that scope; assess the actual threshold result separately. A measured value of zero, including a zero rate or counter sum, is not itself a zero sample count. Missing, ambiguous, or mismatched counts are `unknown`, not zero or proof of a pass; request scoped counts for the same run.
+- Report these findings within the existing validation report sections and severity model. Do not equate script validation or a threshold's configured shape with a verified runtime SLO.
+
 ## Threshold Consistency Checks
 
 ### Check 1: Latency Ordering
