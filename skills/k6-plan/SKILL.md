@@ -480,7 +480,8 @@ Defaults per profile when SLA is not provided:
 
 ### gRPC
 - Use `grpc.Client()`, `client.load()`, `client.connect()`, `client.invoke()`
-- Metrics: `grpc_req_duration`, `grpc_req_failed`
+- Use native `grpc_req_duration` for latency. For error-rate SLAs, plan a custom `Rate` named `grpc_rpc_failed` and threshold it with `rate<X` (for example `rate<0.01` for error<1%); it is not a built-in metric.
+- Define failure as a non-`grpc.StatusOK` response or an exception from `client.invoke()`. Record exactly one sample per attempted RPC: `0` for success and `1` for failure, including thrown invocations. Connection failures before an invocation are outside this RPC rate and must be reported separately.
 - Always close connections on all execution paths (teardown or `try/finally`)
 - Handle metadata for authentication
 - Connection lifecycle guidance is mandatory:

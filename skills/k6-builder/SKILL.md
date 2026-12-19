@@ -581,7 +581,8 @@ When generating artifacts (single or multi-environment):
 
 ### gRPC
 - Use `grpc.Client()`, `client.load()`, `client.connect()`, `client.invoke()`
-- Metrics: `grpc_req_duration`, `grpc_req_failed`
+- Use native `grpc_req_duration` for latency and the custom `grpc_rpc_failed` Rate for error-rate thresholds as defined in `references/sla-defaults.md`. Do not treat `grpc_req_failed` as built in.
+- Record exactly one failure-polarity sample for each attempted `client.invoke()`: `0` for `grpc.StatusOK`, `1` for non-OK or a thrown invocation. Report connection failures before invocation separately.
 - Always close connections in teardown
 - Handle metadata for authentication
 
