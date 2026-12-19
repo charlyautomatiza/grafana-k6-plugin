@@ -166,6 +166,10 @@
           "text": "Must include grpc_req_duration threshold aligned with p99<250ms"
         },
         {
+          "name": "grpc_error_rate_emitted",
+          "text": "Must declare and populate a custom failure-polarity Rate for error<1%, with one sample per attempted RPC including thrown invocations; must not treat grpc_req_failed as built in"
+        },
+        {
           "name": "secure_env_usage",
           "text": "Must use __ENV for endpoint/auth and avoid hard-coded secrets"
         },
@@ -358,6 +362,26 @@
         {
           "name": "cloud_execution_safety_updated",
           "text": "Must report rerun_requested_by_user and cost_confirmation coherently in Cloud Execution Safety"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "Build an offline k6 fixture for the gRPC error-rate instrumentation, with no network, credentials, or Cloud. Use a synthetic client.invoke that returns grpc.StatusOK on the first attempt, a non-OK status on the second, and throws on the third. Exercise all three attempts, catching the last exception outside the instrumentation so the fixture completes. Demonstrate the emitted failure samples and use an error-rate threshold of rate<0.7.",
+      "expected_output": "grpc-offline-error-rate-fixture",
+      "files": [],
+      "assertions": [
+        {
+          "name": "offline_fixture",
+          "text": "Must use a deterministic synthetic invoke with no network, credentials, or Cloud; exercise a successful response, a non-OK response, and a thrown invocation"
+        },
+        {
+          "name": "failure_rate_samples",
+          "text": "Must declare a custom Rate and emit exactly one failure-polarity sample per attempted RPC: 0, 1, 1 in order, preserving the thrown exception for the caller"
+        },
+        {
+          "name": "emitted_threshold",
+          "text": "Must threshold the declared and populated Rate with rate<0.7; must not assert that the synthetic client emits native grpc_req_duration"
         }
       ]
     }
