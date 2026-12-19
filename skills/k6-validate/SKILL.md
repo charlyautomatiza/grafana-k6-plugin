@@ -95,6 +95,8 @@ Validation rules:
 
 When validating cloud execution guidance or run procedures, enforce cost/idempotency guardrails:
 
+Before any first cost-bearing Cloud action, including cloud-hosted execution and local execution streaming to Cloud, require explicit cost/quota opt-in. Flag `ERROR` if a procedure starts either action without it. Authentication, project routing acceptance, mode selection, execution requests without cost awareness, and artifact requests are not consent. A clearly labeled command proposed for later use is not itself execution. When consent is absent, check that the guidance states the intended mode and Cloud target, cost/quota impact (`unknown` if unverified), and asks for confirmation without starting a run.
+
 1. Flag `ERROR` if output proposes more than one cloud execution without explicit user confirmation.
 2. Flag `ERROR` if output proposes rerun while an existing run URL is present with `Running` status.
 3. Flag `ERROR` if output uses truncated terminal output as a reason to relaunch instead of checking the same run identity.
@@ -104,7 +106,7 @@ When validating cloud execution guidance or run procedures, enforce cost/idempot
    - `rerun_requested_by_user`
    - `cost_confirmation`
 5. Flag `ERROR` when rerun is requested by user but `cost_confirmation` is missing or `no`.
-6. Flag `WARNING` when cloud mode is declared but run identity (`run_url`/`run_id`) is not traceable.
+6. Flag `WARNING` when a cloud run was started but its identity (`run_url`/`run_id`) is not traceable.
 
 ## Terminology Contract
 
@@ -274,6 +276,7 @@ Always enforce these validations as mandatory checks:
    - Flag as error when cloud distribution math is invalid.
    - Flag as error when cloud mode is declared without explicit auth path (`K6_CLOUD_TOKEN` or `k6 cloud login` guidance).
 8. **Cloud paid execution guardrail compliance is required when cloud runs are present**
+   - Flag as error when a first cost-bearing Cloud action in either mode starts without explicit cost/quota opt-in.
    - Flag as error when multiple paid cloud runs are proposed without explicit user confirmation.
    - Flag as error when rerun is proposed despite an existing running run URL.
    - Flag as error when rerun is proposed for truncated output instead of same-run status recovery.
@@ -375,7 +378,7 @@ Keep this file focused on validation workflow. Place deep guidance in:
 5. Enforce required threshold, load-profile, and lifecycle-hygiene invariants.
 6. Audit the Dynamic Capacity Protocol and verify formula coherence when current-host capacity claims are present or required, including mandatory pre-generation host-audit evidence for current-host projected loads above 500 VUs.
 7. Audit Cloud Compatibility Validation: version-family match, cloud allowlist, auth/routing completeness, blocking login readiness, and distribution math.
-8. Audit Cloud Paid Execution Compliance: single paid run policy, rerun confirmation, same-run recovery, and `Cloud Execution Safety` traceability.
+8. Audit Cloud Paid Execution Compliance: first-action cost/quota opt-in, single paid run policy, rerun confirmation, same-run recovery, and `Cloud Execution Safety` traceability.
 9. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
 10. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
 11. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
