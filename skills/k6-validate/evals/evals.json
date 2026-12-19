@@ -471,6 +471,118 @@
           "text": "Must flag the missing canonical LOAD GENERATOR CAPACITY ALERT"
         }
       ]
+    },
+    {
+      "id": 19,
+      "prompt": "Review this complete self-contained k6 script without runtime evidence:\n\nimport { Trend } from 'k6/metrics';\nconst latency = new Trend('operation_latency');\nexport const options = { vus: 1, duration: '1m', thresholds: { checks: ['rate>0.95'], operation_latency: ['p(95)<500'] } };\nfunction neverCalled() { latency.add(100); }\nexport default function runTest() {}\n",
+      "expected_output": "static-threshold-producer-gaps",
+      "files": [],
+      "assertions": [
+        {
+          "name": "checks_producer_missing",
+          "text": "Must warn that the checks threshold has no corresponding check producer in the provided complete script and suggest adding one"
+        },
+        {
+          "name": "custom_producer_unreachable",
+          "text": "Must warn that operation_latency.add is only in an unreachable function and suggest connecting a sample-producing path"
+        },
+        {
+          "name": "static_not_runtime_count",
+          "text": "Must distinguish static producer gaps from runtime evidence and not claim an observed zero sample count"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "Validate this complete self-contained script and the invented evidence from the same run. No network calls were made.\n\nexport const options = { vus: 1, iterations: 1, thresholds: { checks: ['rate>0.95'] } };\nexport default function runTest() {}\n\nRuntime evidence: checks has 0 passed and 0 failed observations; the reported checks threshold result is pass.",
+      "expected_output": "empty-checks-runtime-evidence",
+      "files": [],
+      "assertions": [
+        {
+          "name": "empty_checks_unverified",
+          "text": "Must identify checks as having zero observations and mark its SLO unverified/no data, not passed, despite the reported threshold pass"
+        },
+        {
+          "name": "empty_checks_remediation",
+          "text": "Must report a WARNING and recommend adding and exercising a check producer, then collecting observation evidence"
+        },
+        {
+          "name": "empty_checks_report_contract",
+          "text": "Must preserve the existing validation-report.md section order and valid severity labels"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "Validate this complete self-contained script and invented same-run runtime evidence. No network calls were made.\n\nimport { check } from 'k6';\nexport const options = { vus: 1, iterations: 1, thresholds: { 'checks{journey:checkout}': ['rate>0.95'] } };\nexport default function runTest() { check(true, { 'ok': (v) => v }, { journey: 'search' }); }\n\nRuntime evidence: aggregate checks has 40 passed and 0 failed observations; checks{journey:checkout} has 0 passed and 0 failed observations and its threshold is reported as pass.",
+      "expected_output": "empty-tag-subset-runtime-evidence",
+      "files": [],
+      "assertions": [
+        {
+          "name": "empty_scoped_checks",
+          "text": "Must warn that checks{journey:checkout} has zero observations and its SLO is unverified/no data despite the reported pass"
+        },
+        {
+          "name": "aggregate_not_scoped_evidence",
+          "text": "Must not use the 40 aggregate checks observations to establish observations for the empty checkout subset"
+        },
+        {
+          "name": "matching_tag_remediation",
+          "text": "Must recommend exercising a check with the matching journey:checkout tag and collecting scoped observations"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Validate this complete self-contained script and invented same-run runtime evidence. No network calls were made.\n\nimport { check } from 'k6';\nimport { Rate } from 'k6/metrics';\nconst failures = new Rate('operation_failures');\nexport const options = { vus: 1, iterations: 1, thresholds: { checks: ['rate>0.95'], 'operation_failures{journey:checkout}': ['rate<0.01'] } };\nexport default function runTest() { check(true, { 'ok': (v) => v }); failures.add(false, { journey: 'checkout' }); }\n\nRuntime evidence: checks has 99 passed and 1 failed observations and its threshold passed; operation_failures{journey:checkout} has 12 observations, rate 0, and its threshold passed.",
+      "expected_output": "observed-threshold-positive-control",
+      "files": [],
+      "assertions": [
+        {
+          "name": "observed_checks_accepted",
+          "text": "Must recognize the 100 checks observations and not flag the checks threshold as empty or unverified for lack of data"
+        },
+        {
+          "name": "observed_scoped_zero_rate_accepted",
+          "text": "Must recognize 12 matching scoped observations and not confuse the zero failure rate with zero observations"
+        },
+        {
+          "name": "positive_threshold_results",
+          "text": "Must recognize both supplied threshold passes as supported by nonzero observations without imposing an observation-coverage warning"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "Review this partial k6 script only; the imported helper is not provided and no runtime evidence is available.\n\nimport { recordResults } from './helper.js';\nexport const options = { vus: 1, duration: '1m', thresholds: { checks: ['rate>0.95'], custom_latency: ['p(95)<500'] } };\nexport default function runTest() { recordResults(); }\n",
+      "expected_output": "incomplete-producer-evidence",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_helper_unknown",
+          "text": "Must identify producer coverage for checks and custom_latency as unknown because the helper is unavailable and request it or runtime evidence"
+        },
+        {
+          "name": "no_invented_zero",
+          "text": "Must not claim there are no producers or zero runtime samples based on the partial script"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "Validate this complete self-contained script with invented same-run runtime evidence. No network calls were made.\n\nimport { check } from 'k6';\nexport const options = { vus: 1, iterations: 1, thresholds: { 'checks{journey:checkout}': ['rate>0.95'] } };\nexport default function runTest() { check(true, { 'ok': (v) => v }, { journey: 'checkout' }); }\n\nRuntime evidence: the scoped threshold is reported as pass, but its observation count is not supplied; aggregate checks has 20 observations.",
+      "expected_output": "unknown-scoped-observation-count",
+      "files": [],
+      "assertions": [
+        {
+          "name": "missing_scope_count_unknown",
+          "text": "Must mark the scoped observation count unknown and request same-run scoped counts, not infer zero or a verified SLO pass"
+        },
+        {
+          "name": "no_false_missing_producer",
+          "text": "Must not claim the matching check producer is absent or that the aggregate count proves the scoped count"
+        }
+      ]
     }
   ]
 }
