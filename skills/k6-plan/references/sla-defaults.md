@@ -8,6 +8,28 @@
 | standard | <500ms | <900ms | <1% | >95% |
 | aggressive | <300ms | <700ms | <0.5% | >99% |
 
+## Exploratory Suggested SLA Policy
+
+When the user does not know the SLA but gives a concrete goal such as concurrency, throughput, duration, or named business flows:
+
+1. Reuse only the documented profile defaults from this file.
+2. Emit the result as `suggested_sla`, never as a confirmed SLA.
+3. Prefer a single suggested SLA when the request clearly maps to one profile.
+4. Prefer multiple suggested SLA candidates only when the request is exploratory enough to justify a comparison, for example `standard` vs `aggressive` for a sustained backend load goal.
+5. If the user provides a placeholder threshold such as "around p95<700ms", keep that as user input and supplement only the missing dimensions from the matching profile.
+
+Example exploratory output shape:
+
+```yaml
+suggested_sla:
+  - profile: standard
+    thresholds: p95<500ms,p99<900ms,error<1%,checks>95%
+    reason: sustained validation goal with no explicit SLA
+  - profile: aggressive
+    thresholds: p95<300ms,p99<700ms,error<0.5%,checks>99%
+    reason: stricter candidate for core backend flows under elevated concurrency
+```
+
 ## Parsing Examples
 
 ### Input: `p95<400ms,p99<900ms,error<1%`
