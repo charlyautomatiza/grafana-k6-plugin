@@ -442,6 +442,7 @@ Each skill includes local references with validated patterns and implementation 
 - `skills/k6-plan/references/` — protocol patterns, SLA defaults, load profiles, data integration
 - `skills/k6-builder/references/` — executor decision matrix, protocol patterns, SLA defaults, load profiles, and data integration
 - `skills/k6-validate/references/` — severity model, threshold/load validation rules, testing guide
+- [Historical Gatling AI Extensions comparison](BENCHMARK-REPORT.md) (May 2026; documentation review, not measured results).
 
 ## 🧪 Validation
 
