@@ -114,7 +114,35 @@ Output:
 
 ### gRPC
 - `grpc_req_duration` - Total RPC time
-- `grpc_req_failed` - Failed RPCs
+- `grpc_rpc_failed` - Custom `Rate`, not a built-in metric. Use the profile's error limit, e.g. `grpc_rpc_failed: ['rate<0.01']` for error<1%.
+- `grpc_req_failed` is not built in; it is valid only when explicitly declared and populated as a custom `Rate` with the same failure polarity.
+
+Declare the Rate at init and add exactly one sample for each attempted RPC: `0` for `grpc.StatusOK`, `1` for a non-OK response or an exception from `client.invoke()`. Preserve the exception after recording it. Connection failures before invocation are outside this RPC rate and must be reported separately.
+
+```javascript
+import grpc from 'k6/grpc';
+import { Rate } from 'k6/metrics';
+
+const grpcRpcFailed = new Rate('grpc_rpc_failed');
+
+export const options = {
+  thresholds: {
+    grpc_req_duration: ['p(99)<900'],
+    grpc_rpc_failed: ['rate<0.01'],
+  },
+};
+
+function invokeRpc(client, method, request, params) {
+  let failed = true;
+  try {
+    const response = client.invoke(method, request, params);
+    failed = !response || response.status !== grpc.StatusOK;
+    return response;
+  } finally {
+    grpcRpcFailed.add(failed);
+  }
+}
+```
 
 ### Browser
 - `browser_web_vital_fcp` - First Contentful Paint

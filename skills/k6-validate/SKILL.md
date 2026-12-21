@@ -256,6 +256,7 @@ Always enforce these validations as mandatory checks:
 
 1. **Thresholds are required**
    - Flag as error when thresholds are missing.
+   - For gRPC error thresholds, verify the custom Rate is declared and records one failure-polarity sample per attempted RPC; `grpc_req_failed` is not built in, but is valid if properly declared and populated. See `references/threshold-validation-rules.md`.
    - If user provides explicit SLA values in the validation prompt/context, compare thresholds against that SLA.
    - Flag as warning when thresholds exist but are more lax than stated SLA.
    - For multi-environment artifacts with one declared SLA, threshold divergence across environments is `ERROR` because it violates cross-env SLA coherence expected by `k6-builder`.

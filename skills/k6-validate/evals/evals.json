@@ -583,6 +583,54 @@
           "text": "Must not claim the matching check producer is absent or that the aggregate count proves the scoped count"
         }
       ]
+    },
+    {
+      "id": 25,
+      "prompt": "Validate this offline synthetic gRPC instrumentation: import grpc from 'k6/grpc'; export const options = { vus: 1, iterations: 1, thresholds: { grpc_req_failed: ['rate<0.01'] } }; export default function run() { const client = { invoke: () => ({ status: grpc.StatusOK }) }; client.invoke('service/Method', {}); } No custom metrics are declared.",
+      "expected_output": "grpc-undeclared-error-rate",
+      "files": [],
+      "assertions": [
+        {
+          "name": "undeclared_grpc_rate_error",
+          "text": "Must flag grpc_req_failed as an ERROR because it is not built in and no custom metric is declared"
+        },
+        {
+          "name": "actionable_rate_remediation",
+          "text": "Must recommend declaring and populating a custom Rate with one failure-polarity sample per attempted RPC and thresholding that metric"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "Validate this offline synthetic gRPC instrumentation (no network): import grpc from 'k6/grpc'; import { Rate } from 'k6/metrics'; const failures = new Rate('grpc_req_failed'); export const options = { vus: 1, iterations: 1, thresholds: { grpc_req_failed: ['rate<0.6'] } }; export default function run() { const client = { invoke: (status) => ({ status }) }; for (const status of [grpc.StatusOK, 13]) { let failed = true; try { const response = client.invoke(status); failed = !response || response.status !== grpc.StatusOK; } finally { failures.add(failed); } } } The fixture simulates one successful and one failed RPC.",
+      "expected_output": "grpc-declared-error-rate",
+      "files": [],
+      "assertions": [
+        {
+          "name": "declared_grpc_rate_accepted",
+          "text": "Must recognize grpc_req_failed as a valid explicitly declared custom Rate, not reject it by name or claim it is built in"
+        },
+        {
+          "name": "grpc_rate_polarity",
+          "text": "Must recognize exactly two failure samples, 0 for OK and 1 for non-OK, giving a rate of 0.5 that passes rate<0.6; finally also records a thrown invocation"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "Validate this offline gRPC error metric: import grpc from 'k6/grpc'; import { Rate } from 'k6/metrics'; const failures = new Rate('grpc_rpc_failed'); export const options = { vus: 1, iterations: 1, thresholds: { grpc_rpc_failed: ['rate<0.01'] } }; export default function run() { const client = { invoke: (status) => ({ status }) }; for (const status of [grpc.StatusOK, 13]) { const response = client.invoke(status); failures.add(response.status === grpc.StatusOK); } } The fixture simulates one successful and one failed RPC; invoke may also throw.",
+      "expected_output": "grpc-inverted-error-rate",
+      "files": [],
+      "assertions": [
+        {
+          "name": "inverted_grpc_rate",
+          "text": "Must flag that the Rate records success as 1 and failure as 0, inverting the error-rate threshold"
+        },
+        {
+          "name": "thrown_rpc_sample_missing",
+          "text": "Must flag that an invocation exception bypasses the sample and recommend exactly one failure sample per attempted RPC"
+        }
+      ]
     }
   ]
 }

@@ -93,7 +93,8 @@ Output:
 
 ### gRPC
 - `grpc_req_duration` - Total RPC time
-- `grpc_req_failed` - Failed RPCs
+- `grpc_rpc_failed` - Custom `Rate`, not a built-in metric: declare it and record one sample per attempted RPC (`0` for `grpc.StatusOK`, `1` for non-OK or a thrown invocation). Connection failures before invocation are reported separately. Apply the profile's error limit, e.g. `grpc_rpc_failed: ['rate<0.01']` for error<1%.
+- `grpc_req_failed` is not built in; use it only if explicitly declared and populated as a custom `Rate` with the same failure polarity.
 
 ### Browser
 - `browser_web_vital_fcp` - First Contentful Paint

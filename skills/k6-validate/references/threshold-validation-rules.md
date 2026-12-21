@@ -18,7 +18,9 @@
 | gRPC | 50ms | 150ms | 300ms | 600ms |
 
 ### Error Rates
-- **Metric:** `http_req_failed`, `grpc_req_failed`, check failures
+- **Metric:** `http_req_failed` for HTTP; an explicitly declared and populated custom `Rate` for gRPC (default name `grpc_rpc_failed`).
+- gRPC has no built-in `grpc_req_failed`. An undeclared `grpc_req_failed` threshold is an **ERROR**; recommend declaring and populating a custom Rate or replacing the threshold with a properly declared and populated one. Do not reject a valid custom Rate solely because it is named `grpc_req_failed`.
+- Verify that the Rate records exactly one sample per attempted `client.invoke()`: `0` for `grpc.StatusOK`, `1` for non-OK responses or thrown invocations. Flag missing samples, inverted polarity, or thresholds inconsistent with the stated SLA. Connection failures before invocation are outside the RPC rate and must be reported separately.
 - **Typical ranges:**
   - Aggressive SLA: error rate < 0.5% (0.005)
   - Standard SLA: error rate < 1% (0.01)
@@ -74,10 +76,14 @@ Message: "Stress test threshold may be too strict; consider p95<1000ms, error<5%
 
 ### Check 4: Implicit Success Metrics
 ```python
-# If checks exist but error threshold missing
-If "checks" in thresholds and "http_req_failed" not in thresholds:
+# If checks exist but a protocol-appropriate error threshold is missing
+If HTTP is exercised and "checks" in thresholds and "http_req_failed" not in thresholds:
   Severity: WARNING
   Message: "Checks defined but no error rate threshold; consider adding error rate check"
+If gRPC is exercised and "checks" in thresholds and no valid custom RPC error Rate threshold exists:
+  Severity: WARNING
+  Message: "Checks defined but no gRPC error rate threshold; declare and populate a custom Rate"
+```
 
 ### Check 5: Cloud Distribution Schema and Math
 ```python
@@ -102,8 +108,6 @@ If runtime_family in [V0_53_TO_V1_5, V1_6_PLUS_V1_X] and v2_only_cloud_option_de
   Severity: ERROR
   Message: "Cloud option is not allowed for this runtime family"
 ```
-```
-
 ## Example Validations
 
 ### Valid ✅
@@ -145,6 +149,8 @@ Cross-skill coherence rule:
 - Raise warning only when thresholds are missing, internally inconsistent, or clearly misaligned with stated SLA.
 
 When user doesn't specify thresholds, apply these defaults:
+
+The following examples are HTTP defaults. For gRPC, retain the corresponding latency and error limits but use native `grpc_req_duration` and a declared and populated custom `grpc_rpc_failed` Rate; do not use HTTP metrics for RPCs.
 
 ### For "load" scenario
 ```javascript
