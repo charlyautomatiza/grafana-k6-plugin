@@ -64,12 +64,14 @@ When user requires `project_id` routing:
 
 1. Resolve projects using `k6 cloud project list --json`.
 2. Compare requested id with default routing.
-3. If requested id equals default: continue with one run, no reroute.
+3. If requested id equals default: use that route without rerouting; run only after explicit cost/quota opt-in.
 4. If requested id differs from default and syntax is not verified: stop and request confirmation before any paid run.
 
 ## Anti-Rerun Cost Protocol
 
 Use this protocol for cloud paid safety:
+
+Before the first cost-bearing Cloud action in either `cloud-run` or `cloud-streaming-local-execution`, require explicit cost/quota opt-in. If absent, do not run: show the intended mode and target, cost/quota impact (`unknown` when unverified), and ask for confirmation. A runnable command, authentication, or routing acceptance is not consent.
 
 1. Allow only one paid cloud run by default per task.
 2. Any rerun requires explicit user confirmation and short reason.

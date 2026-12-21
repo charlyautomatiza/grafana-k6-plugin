@@ -173,14 +173,15 @@ Required detection flow:
 
 Gate behavior:
 
-1. If `command -v k6` fails, stop cloud generation and ask the user to install k6 first.
-2. If exact version is unknown or parse fails, stop cloud generation and ask for exact k6 version.
+1. If `command -v k6` fails, stop cloud-specific command/options generation and ask the user to install k6 first.
+2. If exact version is unknown or parse fails, stop cloud-specific command/options generation and ask for exact k6 version.
 3. Do not invent synthetic cloud-family labels.
 4. Preserve `k6_version` and `runtime_family` in validator handoff metadata.
+5. Continue planning, portable artifact building, and validation without starting a cloud run.
 
 Deterministic first-attempt rule:
 
-1. When version classification is successful, select command family directly and execute without `--help` discovery.
+1. When version classification is successful, select the command family directly; execute without `--help` discovery only after the Paid Execution Guardrail permits it.
 2. Only consult help output after a blocking CLI error in the first attempt.
 
 ## Cloud Artifact Modes
@@ -218,7 +219,7 @@ Use this matrix after successful `command -v k6` and parsed `k6 version`:
 Project routing rule:
 
 1. If user provides `project_id`, resolve with `k6 cloud project list --json` before first paid run.
-2. If requested `project_id` is default, execute once and report run URL.
+2. If requested `project_id` is default, use that route without rerouting; execute only after the Paid Execution Guardrail permits it and report the run URL if started.
 3. If requested `project_id` is not default and routing cannot be set with verified syntax, stop and ask for confirmation before any paid run.
 
 Missing project ID routing rule:
@@ -227,7 +228,7 @@ Missing project ID routing rule:
 2. Ask this mandatory routing confirmation first:
    - `No project_id was provided. This will run on your default cloud project. Do you want to continue with default project routing?`
 3. If user rejects default routing, stop and request explicit `project_id`.
-4. If user accepts default routing, require a second explicit paid-run confirmation before executing `k6 cloud run`.
+4. If user accepts default routing, require a second explicit paid-run confirmation before executing either cloud mode.
 
 ## Cloud v2 Command Resolution
 
@@ -240,7 +241,7 @@ Use this deterministic policy before any cloud execution:
 2. If preflight fails at any point, stop and ask the user for corrective action. Do not execute cloud commands.
 3. Primary remote execution command is `k6 cloud run <script>`.
 4. Do not emit or execute `--project-id` unless the detected runtime-family matrix explicitly confirms support.
-5. First attempt must run without `--help` discovery once runtime is classified.
+5. If execution is authorized, the first attempt must run without `--help` discovery once runtime is classified.
 6. Consult help only after a real blocking CLI error on the first attempt.
 7. If user requires project routing:
    - resolve current/default routing with `k6 cloud project list --json`
@@ -260,6 +261,10 @@ Before any cloud execution attempt, verify that at least one cloud auth path is 
 ## Paid Execution Guardrail
 
 Enforce this block as mandatory for cloud execution:
+
+Before every first cost-bearing Cloud action, require the user's explicit opt-in to the cost or quota impact of that action. This applies to cloud-hosted execution (`cloud-run`) and local execution streaming results to Cloud (`cloud-streaming-local-execution`), including equivalent command forms: local execution can consume Cloud quota. Authentication, a resolved or default project, routing acceptance, mode selection, an execution request without cost awareness, and a request for a runnable artifact or command are not cost consent.
+
+If consent is absent, do not start the action. Present the intended execution mode and Cloud target (project/default route, or `unknown` if not verified), the cost/quota impact (`unknown` if not verified), and ask for explicit confirmation to proceed with that cost/quota impact. Planning, artifact generation, validation, and presenting a clearly labeled proposed command remain available without execution. A confirmation only authorizes the described action; if its target or cost/quota impact changes, ask again.
 
 1. `P1`: maximum one cloud paid execution per task unless user explicitly confirms additional cost.
 2. `P2`: any second cloud execution requires explicit user confirmation plus a short reason.
@@ -653,9 +658,10 @@ Every response must include these sections in order:
    - `run_count: <integer>`
    - `first_run_url: <url-or-none>`
    - `rerun_requested_by_user: <yes|no>`
-   - `cost_confirmation: <yes|no>`
+   - `cost_confirmation: <yes|no>` — explicit cost/quota confirmation for the pending or performed action; `no` when absent
    - `project_id_provided: <yes|no>`
    - `default_project_routing_confirmation: <yes|no|not-applicable>`
+   - When first-run consent is absent, report the intended mode and Cloud target, cost/quota impact, and confirmation step; use `unknown` for unverified facts and `run_count: 0` when no run started.
 9. Next recommended step
 
 Dynamic capacity reporting requirements:
@@ -734,7 +740,7 @@ Keep this file focused on generation workflow. Place deep guidance in:
 15. For multi-environment requests, choose architecture using Multi-Environment Architecture Options (default single-script unless explicitly overridden).
 16. Generate runnable script/options/config outputs only when the relevant current-host capacity gate allows them.
 17. Apply dashboard and secrets safety policies.
-18. Enforce Paid Execution Guardrail before any paid run or rerun attempt; require explicit cost confirmation and justification for paid reruns.
+18. Enforce Paid Execution Guardrail before any cost-bearing Cloud action in either mode, including the first; require explicit cost confirmation and justification for paid reruns.
 19. Validate all required invariants, including: (a) the generated default export function is named — reject anonymous `export default function () {}`; (b) SLA thresholds are identical across all environments — reject any per-environment threshold relaxation. Both are hard invariant violations that block output emission.
 20. Return output in Output Contract order.
 
