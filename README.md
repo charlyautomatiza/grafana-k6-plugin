@@ -37,7 +37,7 @@ This repository is aligned with the **official Claude Skills specification**.
 **Architecture:**
 - ✅ **Self-contained SKILL.md files** with all logic embedded
 - ✅ **Per-skill references directories** for focused guidance
-- ✅ **Simplified plugin.json** with only standard fields (auto-discovery of skills)
+- ✅ **Simplified plugin.json** with only standard fields (Claude Code plugin skill discovery)
 - ✅ **Three core skills**: k6-plan, k6-builder, k6-validate
 - ✅ **Deterministic recommendations** - same inputs always produce identical outputs
 
@@ -45,22 +45,48 @@ This repository is aligned with the **official Claude Skills specification**.
 
 ### Installation
 
-#### Via skills.sh (Recommended)
+#### Discover available skills
+
+Preview the repository without installing it:
+
 ```bash
-npx skills add charlyautomatiza/grafana-k6-plugin
+npx skills add charlyautomatiza/grafana-k6-plugin --list
 ```
 
-#### Manual Installation (Claude Desktop)
-Clone to a location where Claude can auto-discover:
+Look for `k6-plan`, `k6-builder`, and `k6-validate`.
+
+#### Claude Code via skills.sh
+
+From your project directory, install for Claude Code and select all three skills when prompted:
+
 ```bash
-git clone https://github.com/charlyautomatiza/grafana-k6-plugin.git ~/claude-skills/grafana-k6
-# Claude will auto-detect skills in this directory
+npx skills add charlyautomatiza/grafana-k6-plugin -p -a claude-code
 ```
 
-#### Verification
-List available skills:
+For an installation available across projects, use `-g` instead of `-p`:
+
 ```bash
-npx skills list charlyautomatiza/grafana-k6-plugin
+npx skills add charlyautomatiza/grafana-k6-plugin -g -a claude-code
+```
+
+Claude Code discovers project skills in `.claude/skills/` and personal skills in `~/.claude/skills/`.
+Verify the installation in the same project and scope:
+
+```bash
+npx skills list -p -a claude-code  # project installation
+npx skills list -g -a claude-code  # global installation
+```
+
+The installed list should show `k6-plan`, `k6-builder`, and `k6-validate`, with Claude Code under Agents and this repository under Source. `npx skills list` lists installed skills, not repository contents; its default scope is project unless configured otherwise.
+
+#### Claude app (web or desktop)
+
+The Claude app uses uploaded skills rather than discovering a custom clone directory. Download or clone this repository, package each desired `skills/<skill-name>/` folder as a separate ZIP (including `SKILL.md` and `references/`), and upload it using the [Claude app skill upload instructions](https://support.claude.com/en/articles/12512180-use-skills-in-claude). Check that each uploaded skill is enabled in the app's skills list. The skills.sh list commands above do not verify app uploads.
+
+For example, from the repository's `skills/` directory:
+
+```bash
+zip -r k6-plan.zip k6-plan
 ```
 
 ### First Test
@@ -378,7 +404,7 @@ grafana-k6-plugin/
 ✅ **Example-Driven** - Claude learns from embedded patterns  
 
 ❌ **No JS Execution** - Claude doesn't run external .js files  
-❌ **No Custom Routing** - Auto-discovery via plugin.json  
+❌ **No Custom Routing** - Claude Code discovers skills in a loaded plugin<br>
 ❌ **No External Handlers** - Everything in SKILL.md
 
 ## 📦 Distribution
@@ -389,14 +415,15 @@ This skill is distributed via the skills.sh ecosystem:
 npx skills add charlyautomatiza/grafana-k6-plugin
 ```
 
-The skill follows the [Agent Skills specification](https://agentskills.io/specification) and is automatically discoverable by Claude.
+The skills follow the [Agent Skills specification](https://agentskills.io/specification). Discovery and installation depend on the host.
 
 ### Compatibility Status
 
 | Channel | Status | Installation Method |
 |---------|--------|-------------------|
 | **skills.sh CLI** | ✅ Ready | `npx skills add charlyautomatiza/grafana-k6-plugin` |
-| **Claude Desktop** | ✅ Ready | Auto-discovery or manual git clone |
+| **Claude Code** | ✅ Ready | Install for `claude-code` via skills.sh; it discovers skills in its project or personal skills directories |
+| **Claude app (web or desktop)** | ✅ Ready | Upload each skill folder as a ZIP; see [Claude app instructions](https://support.claude.com/en/articles/12512180-use-skills-in-claude) |
 | **Self-Hosted** | ⚠️ Not configured in this repository | Requires additional marketplace catalog setup |
 
 ## 🔧 Customization
@@ -449,34 +476,32 @@ The skill enforces best practices. Every generated script includes:
 
 ## 🔄 Updating
 
-To get the latest repository changes:
+For a skills.sh installation, update only this source in the same scope as the installation. Run the project command from the project directory:
 
 ```bash
-npx skills update charlyautomatiza/grafana-k6-plugin
+npx skills update --source charlyautomatiza/grafana-k6-plugin -p  # project
+npx skills update --source charlyautomatiza/grafana-k6-plugin -g  # global
 ```
 
-Or manually:
-```bash
-cd grafana-k6-plugin
-git pull origin main
-```
+For Claude app uploads, download the updated skill folders, package them again, and update them through the app.
 
 ## 🗑️ Uninstallation
 
-Remove the skill:
+For a skills.sh installation, remove skills from this source in the same scope, running the project command from the project directory:
 
 ```bash
-npx skills remove charlyautomatiza/grafana-k6-plugin
+npx skills remove charlyautomatiza/grafana-k6-plugin -p  # project
+npx skills remove charlyautomatiza/grafana-k6-plugin -g  # global
 ```
+
+For Claude app uploads, remove the skills from the app's skills list.
 
 ## 🐛 Troubleshooting
 
 ### Skill not recognized
 
-- Verify installation: `npx skills list`
-- Check Claude can access the skills directory
-- Restart Claude Desktop app
-- For manual installation, verify path is in Claude's skill discovery locations
+- For Claude Code, list installed skills in the correct project or global scope and check that Claude Code is listed under Agents.
+- For the Claude app, check that each uploaded skill is present and enabled in its skills list.
 
 ### Generated scripts have errors
 
