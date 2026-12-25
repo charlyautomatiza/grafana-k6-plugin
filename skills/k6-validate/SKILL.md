@@ -240,15 +240,27 @@ Incomplete-data rules:
    - **Anonymous default export function** — `export default function() {}` without a name is a quality violation. Flag as `WARNING`: "Default export function should be named for traceability and debuggability. Example: `export default function runLoad() {}`". The naming convention is `run<ScenarioType>` or `run<Protocol><ScenarioType>`.
 </validation-rules>
 
+## Provisional Artifact Handling
+
+When the artifact or upstream handoff is explicitly exploratory or provisional (`plan_mode: exploratory`, `ready_for_builder: false`, `pending_clarifications`, or pervasive `[assumption-based]` markers):
+
+1. Keep security, lifecycle hygiene, cloud compatibility, and cloud paid execution guardrails as hard gates.
+2. Treat missing confirmed thresholds, incomplete load-profile confirmation, or missing current-host capacity evidence as `WARNING` instead of `ERROR` only when the provisional state is explicit and the unresolved evidence is called out clearly.
+3. Do not issue `PASS` for provisional artifacts; the highest allowed status is `WARN` until runnable blockers are resolved.
+4. In `Scope and Assumptions`, list the provisional markers exactly as they appear in the artifact or handoff.
+5. In `Next Step`, prioritize the first clarification required to convert the artifact into a final runnable candidate.
+
 ## Required k6 Invariants
 
 Always enforce these validations as mandatory checks:
 
 1. **Thresholds are required**
    - Flag as error when thresholds are missing.
+   - For gRPC error thresholds, verify the custom Rate is declared and records one failure-polarity sample per attempted RPC; `grpc_req_failed` is not built in, but is valid if properly declared and populated. See `references/threshold-validation-rules.md`.
    - If user provides explicit SLA values in the validation prompt/context, compare thresholds against that SLA.
    - Flag as warning when thresholds exist but are more lax than stated SLA.
    - For multi-environment artifacts with one declared SLA, threshold divergence across environments is `ERROR` because it violates cross-env SLA coherence expected by `k6-builder`.
+   - Audit whether each threshold's metric and tag scope can produce observations, and assess supplied runtime evidence using `references/threshold-validation-rules.md` (Metric Observation Coverage). Report proven gaps as `WARNING`; keep unavailable evidence `unknown`.
 2. **Load profile is required**
    - Flag as error when no explicit load profile exists.
    - Require explicit `vus` and `duration` for time-based cases, or clear equivalent (`stages`, `iterations` + `vus`) for scenario-based definitions.
@@ -379,7 +391,7 @@ Keep this file focused on validation workflow. Place deep guidance in:
 6. Audit the Dynamic Capacity Protocol and verify formula coherence when current-host capacity claims are present or required, including mandatory pre-generation host-audit evidence for current-host projected loads above 500 VUs.
 7. Audit Cloud Compatibility Validation: version-family match, cloud allowlist, auth/routing completeness, blocking login readiness, and distribution math.
 8. Audit Cloud Paid Execution Compliance: first-action cost/quota opt-in, single paid run policy, rerun confirmation, same-run recovery, and `Cloud Execution Safety` traceability.
-9. If explicit SLA is present, compare script thresholds against the declared SLA and emit `WARNING` for more lax thresholds.
+9. Audit threshold observation coverage; if explicit SLA is present, also compare script thresholds against it and emit `WARNING` for more lax thresholds.
 10. For browser scripts, run path-based closure analysis for `page/context` resources and flag any non-closed path.
 11. Run quality-hardening checks (silent catch, unsafe parse, static-analysis signals, hard-coded production URLs, missing checks/sleep/tags).
 12. Reference remediation playbooks for every fixable finding that matches a known anti-pattern.

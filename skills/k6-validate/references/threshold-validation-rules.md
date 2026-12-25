@@ -18,7 +18,9 @@
 | gRPC | 50ms | 150ms | 300ms | 600ms |
 
 ### Error Rates
-- **Metric:** `http_req_failed`, `grpc_req_failed`, check failures
+- **Metric:** `http_req_failed` for HTTP; an explicitly declared and populated custom `Rate` for gRPC (default name `grpc_rpc_failed`).
+- gRPC has no built-in `grpc_req_failed`. An undeclared `grpc_req_failed` threshold is an **ERROR**; recommend declaring and populating a custom Rate or replacing the threshold with a properly declared and populated one. Do not reject a valid custom Rate solely because it is named `grpc_req_failed`.
+- Verify that the Rate records exactly one sample per attempted `client.invoke()`: `0` for `grpc.StatusOK`, `1` for non-OK responses or thrown invocations. Flag missing samples, inverted polarity, or thresholds inconsistent with the stated SLA. Connection failures before invocation are outside the RPC rate and must be reported separately.
 - **Typical ranges:**
   - Aggressive SLA: error rate < 0.5% (0.005)
   - Standard SLA: error rate < 1% (0.01)
@@ -33,6 +35,17 @@
   - Minimum acceptable: > 95% (0.95)
 - **Validation rule:** Should correlate with error rate (inverse relationship)
 - **Terminology rule:** Use **Checks Pass Rate** as canonical term. Treat "success rate" as synonym only when explicitly mapped to `checks`.
+
+## Metric Observation Coverage
+
+A threshold result without observations does not prove its SLO, even if reported as passing. Check each threshold against its exact metric and complete tag selector:
+
+- In script-only review, trace producers through the provided entry points, scenario `exec` functions, helpers, imports, and applicable lifecycle functions. A `checks` threshold needs a reachable `check()` producer; a custom metric threshold needs a reachable sample-producing call such as `.add()`, with matching tags for a scoped threshold.
+- If the provided artifacts establish that no corresponding producer or matching reachable sample-producing path exists, emit a `WARNING` identifying the threshold and evidence, and recommend adding or connecting a producer with matching tags. This is a static coverage gap, not proof of a runtime sample count. A reachable producer alone does not prove observations occurred.
+- If code, imports, execution paths, or tag values are incomplete or dynamic and absence cannot be established, label coverage `unknown`; request the missing artifacts or runtime evidence rather than claiming zero samples or a proven gap.
+- For supplied runtime evidence, match the same run and exact metric and tag scope. An explicit zero observation count (for checks, zero passes plus zero failures) means `unverified/no data`, not an SLO pass, even when the threshold result says pass. Emit a `WARNING` and recommend exercising the producer and collecting scoped counts. Observations in an aggregate or another tag subset do not establish observations in this scope.
+- A known positive count removes the no-data concern for that scope; assess the actual threshold result separately. A measured value of zero, including a zero rate or counter sum, is not itself a zero sample count. Missing, ambiguous, or mismatched counts are `unknown`, not zero or proof of a pass; request scoped counts for the same run.
+- Report these findings within the existing validation report sections and severity model. Do not equate script validation or a threshold's configured shape with a verified runtime SLO.
 
 ## Threshold Consistency Checks
 
@@ -63,10 +76,14 @@ Message: "Stress test threshold may be too strict; consider p95<1000ms, error<5%
 
 ### Check 4: Implicit Success Metrics
 ```python
-# If checks exist but error threshold missing
-If "checks" in thresholds and "http_req_failed" not in thresholds:
+# If checks exist but a protocol-appropriate error threshold is missing
+If HTTP is exercised and "checks" in thresholds and "http_req_failed" not in thresholds:
   Severity: WARNING
   Message: "Checks defined but no error rate threshold; consider adding error rate check"
+If gRPC is exercised and "checks" in thresholds and no valid custom RPC error Rate threshold exists:
+  Severity: WARNING
+  Message: "Checks defined but no gRPC error rate threshold; declare and populate a custom Rate"
+```
 
 ### Check 5: Cloud Distribution Schema and Math
 ```python
@@ -91,8 +108,6 @@ If runtime_family in [V0_53_TO_V1_5, V1_6_PLUS_V1_X] and v2_only_cloud_option_de
   Severity: ERROR
   Message: "Cloud option is not allowed for this runtime family"
 ```
-```
-
 ## Example Validations
 
 ### Valid ✅
@@ -134,6 +149,8 @@ Cross-skill coherence rule:
 - Raise warning only when thresholds are missing, internally inconsistent, or clearly misaligned with stated SLA.
 
 When user doesn't specify thresholds, apply these defaults:
+
+The following examples are HTTP defaults. For gRPC, retain the corresponding latency and error limits but use native `grpc_req_duration` and a declared and populated custom `grpc_rpc_failed` Rate; do not use HTTP metrics for RPCs.
 
 ### For "load" scenario
 ```javascript

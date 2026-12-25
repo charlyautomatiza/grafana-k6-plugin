@@ -19,4 +19,6 @@ Use this policy for all user-facing summaries.
 1. If value is not verified, mark as `unknown`.
 2. Ask one unblocker question for critical unknowns.
 3. Do not mix inferred and verified data in the same fact line.
-4. Keep final summary concise and practical.
+4. Preserve `[assumption-based]`, `inferred_*`, `pending_clarifications`, and `ready_for_builder: false` markers received from `k6-plan`.
+5. Do not promote exploratory planning metadata to confirmed runnable facts during generation.
+6. Keep final summary concise and practical.
